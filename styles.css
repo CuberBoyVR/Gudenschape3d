@@ -536,6 +536,12 @@ button {
   color: var(--text-muted);
 }
 
+.form-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.35rem;
+}
+
 .form-group input,
 .form-group textarea {
   width: 100%;

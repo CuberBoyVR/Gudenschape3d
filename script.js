@@ -336,10 +336,56 @@ function showToast(message) {
 }
 
 /* ===== Forms (demo) ===== */
-document.getElementById("quoteForm").addEventListener("submit", e => {
+document.getElementById("quoteForm").addEventListener("submit", async e => {
   e.preventDefault();
-  showToast("Quote request received! We'll reply within 24h.");
-  e.target.reset();
+
+  const form = e.target;
+  const name = form.querySelector("#name")?.value?.trim() || "";
+  const email = form.querySelector("#email")?.value?.trim() || "";
+  const description = form.querySelector("#description")?.value?.trim() || "";
+  const fileInput = form.querySelector("#file");
+  const files = fileInput?.files ? Array.from(fileInput.files) : [];
+
+  if (!name || !email || !description) {
+    showToast("Please fill in name, email, and description");
+    return;
+  }
+
+  const fileList = files.length
+    ? files.map(f => `• ${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`).join("\n")
+    : "No files attached";
+
+  const message = `Custom quote request\n\nName: ${name}\nEmail: ${email}\n\nDescription:\n${description}\n\nFiles selected:\n${fileList}\n\nNote: Large STL/3MF/ZIP files may need to be shared via Google Drive or Dropbox link.`;
+
+  showToast("Sending quote request...");
+
+  try {
+    // Text details via Web3Forms (reliable)
+    const res = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
+        subject: "NexaPrint Custom Quote Request",
+        from_name: "NexaPrint Shop",
+        name,
+        email,
+        message
+      })
+    });
+
+    const data = await res.json();
+    if (data.success) {
+      showToast("Quote request sent! We'll reply within 24h.");
+      form.reset();
+    } else {
+      showToast("Could not send. Please try again or email us.");
+      console.error(data);
+    }
+  } catch (err) {
+    console.error(err);
+    showToast("Could not send. Please try again.");
+  }
 });
 
 document.getElementById("contactForm").addEventListener("submit", e => {
