@@ -351,16 +351,45 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
     return;
   }
 
-  const fileList = files.length
-    ? files.map(f => `• ${f.name} (${(f.size / 1024 / 1024).toFixed(2)} MB)`).join("\n")
-    : "No files attached";
+  // Size check (~50 MB total to keep uploads reasonable)
+  const totalBytes = files.reduce((s, f) => s + f.size, 0);
+  if (totalBytes > 50 * 1024 * 1024) {
+    showToast("Total file size too large (max ~50 MB). Use a Drive/Dropbox link instead.");
+    return;
+  }
 
-  const message = `Custom quote request\n\nName: ${name}\nEmail: ${email}\n\nDescription:\n${description}\n\nFiles selected:\n${fileList}\n\nNote: Large STL/3MF/ZIP files may need to be shared via Google Drive or Dropbox link.`;
+  showToast(files.length ? "Uploading files..." : "Sending quote request...");
 
-  showToast("Sending quote request...");
+  const uploadedLinks = [];
 
   try {
-    // Text details via Web3Forms (reliable)
+    for (const file of files) {
+      const fd = new FormData();
+      fd.append("file", file);
+      // Temporary host – links work for ~14 days (enough for a quote)
+      const up = await fetch("https://file.io/?expires=14d", {
+        method: "POST",
+        body: fd
+      });
+      const upData = await up.json();
+      if (upData && upData.success && upData.link) {
+        uploadedLinks.push(`${file.name} → ${upData.link}`);
+      } else {
+        uploadedLinks.push(`${file.name} → (upload failed – ask customer to resend)`);
+      }
+    }
+
+    const fileSection = uploadedLinks.length
+      ? uploadedLinks.join("\n")
+      : "No files attached";
+
+    const message =
+      `Custom quote request\n\n` +
+      `Name: ${name}\n` +
+      `Email: ${email}\n\n` +
+      `Description:\n${description}\n\n` +
+      `Files:\n${fileSection}`;
+
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -384,7 +413,7 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
     }
   } catch (err) {
     console.error(err);
-    showToast("Could not send. Please try again.");
+    showToast("Upload failed. Please paste a Drive/Dropbox link in the description instead.");
   }
 });
 
