@@ -336,72 +336,6 @@ function showToast(message) {
 }
 
 /* ===== Forms (demo) ===== */
-async function uploadFileToHost(file) {
-  // Try multiple hosts. Return { link, host } or null.
-
-  // 1) Litterbox – usually most reliable from browsers, 72h
-  try {
-    const fd = new FormData();
-    fd.append("reqtype", "fileupload");
-    fd.append("time", "72h");
-    fd.append("fileToUpload", file, file.name);
-    const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", {
-      method: "POST",
-      body: fd
-    });
-    const text = (await res.text()).trim();
-    console.log("Litterbox response:", res.status, text);
-    if (res.ok && text.startsWith("http")) {
-      return { link: text, host: "litterbox" };
-    }
-  } catch (err) {
-    console.warn("Litterbox failed", err);
-  }
-
-  // 2) Catbox permanent
-  try {
-    const fd = new FormData();
-    fd.append("reqtype", "fileupload");
-    fd.append("fileToUpload", file, file.name);
-    const res = await fetch("https://catbox.moe/user/api.php", {
-      method: "POST",
-      body: fd
-    });
-    const text = (await res.text()).trim();
-    console.log("Catbox response:", res.status, text);
-    if (res.ok && text.startsWith("http")) {
-      return { link: text, host: "catbox" };
-    }
-  } catch (err) {
-    console.warn("Catbox failed", err);
-  }
-
-  // 3) EasySend
-  try {
-    const fd = new FormData();
-    fd.append("files[]", file, file.name);
-    const res = await fetch("https://easysend.co/api/v1/upload", {
-      method: "POST",
-      body: fd
-    });
-    const data = await res.json().catch(() => null);
-    console.log("EasySend response:", res.status, data);
-    if (res.ok && data) {
-      const link =
-        data.share_url ||
-        data.url ||
-        data.link ||
-        (Array.isArray(data.files) && data.files[0] && (data.files[0].url || data.files[0].share_url)) ||
-        null;
-      if (link) return { link, host: "easysend" };
-    }
-  } catch (err) {
-    console.warn("EasySend failed", err);
-  }
-
-  return null;
-}
-
 document.getElementById("quoteForm").addEventListener("submit", async e => {
   e.preventDefault();
 
@@ -409,8 +343,7 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
   const name = form.querySelector("#name")?.value?.trim() || "";
   const email = form.querySelector("#email")?.value?.trim() || "";
   const description = form.querySelector("#description")?.value?.trim() || "";
-  const fileInput = form.querySelector("#file");
-  const files = fileInput?.files ? Array.from(fileInput.files) : [];
+  const fileLinks = form.querySelector("#fileLinks")?.value?.trim() || "";
 
   if (!name || !email || !description) {
     showToast("Please fill in name, email, and description");
@@ -420,59 +353,17 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
   const submitBtn = form.querySelector('button[type="submit"]');
   if (submitBtn) {
     submitBtn.disabled = true;
-    submitBtn.textContent = files.length ? "Uploading files..." : "Sending...";
+    submitBtn.textContent = "Sending...";
   }
 
-  const uploadedLinks = [];
-  const failedFiles = [];
+  const message =
+    `Custom quote request\n\n` +
+    `Name: ${name}\n` +
+    `Email: ${email}\n\n` +
+    `Description:\n${description}\n\n` +
+    `File links:\n${fileLinks || "No links provided"}`;
 
   try {
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      if (submitBtn) submitBtn.textContent = `Uploading ${i + 1}/${files.length}...`;
-
-      const result = await uploadFileToHost(file);
-      if (result && result.link) {
-        uploadedLinks.push({
-          name: file.name,
-          size: (file.size / 1024 / 1024).toFixed(2) + " MB",
-          link: result.link,
-          host: result.host
-        });
-      } else {
-        failedFiles.push(file.name);
-      }
-    }
-
-    // Require successful uploads if files were selected
-    if (files.length > 0 && uploadedLinks.length === 0) {
-      alert("File upload failed for all selected files.\\n\\nPlease try:\\n• A smaller file or ZIP\\n• A different browser\\n• Or paste a Google Drive link in the description");
-      return;
-    }
-
-    if (submitBtn) submitBtn.textContent = "Sending request...";
-
-    let fileSection = "No files attached";
-    if (uploadedLinks.length) {
-      fileSection =
-        "DOWNLOAD LINKS:\\n" +
-        uploadedLinks.map(f => `• ${f.name} (${f.size})\\n  ${f.link}`).join("\\n\\n");
-    }
-
-    if (failedFiles.length) {
-      fileSection += "\\n\\nFailed uploads: " + failedFiles.join(", ");
-    }
-
-    const message =
-      `Custom quote request\\n\\n` +
-      `Name: ${name}\\n` +
-      `Email: ${email}\\n\\n` +
-      `Description:\\n${description}\\n\\n` +
-      fileSection;
-
-    // Put links in their own field too so they are harder to miss in the email
-    const linksOnly = uploadedLinks.map(f => f.link).join("\\n");
-
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
@@ -483,8 +374,7 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
         name,
         email,
         message,
-        file_links: linksOnly || "none",
-        file_count: String(uploadedLinks.length)
+        file_links: fileLinks || "none"
       })
     });
 
@@ -493,17 +383,15 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
       form.reset();
       openSuccessModal(
         "Quote request received!",
-        uploadedLinks.length
-          ? `Thanks! ${uploadedLinks.length} file(s) uploaded and your quote request was sent. We'll reply within 24 hours.`
-          : "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
+        "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
       );
     } else {
-      showToast("Could not send request. Please try again.");
+      showToast("Could not send. Please try again or email us.");
       console.error(data);
     }
   } catch (err) {
     console.error(err);
-    showToast("Something went wrong. Please try again.");
+    showToast("Could not send. Please try again or email us.");
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
