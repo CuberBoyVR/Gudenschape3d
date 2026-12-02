@@ -124,7 +124,13 @@ function openProductModal(id) {
   if (!product) return;
 
   selectedProduct = product;
-  selectedColor = (product.colors && product.colors[0]) || "black";
+  // Pick first in-stock color
+  selectedColor = null;
+  for (const cid of (product.colors || [])) {
+    const c = getColor(cid);
+    if (!c.outOfStock) { selectedColor = cid; break; }
+  }
+  if (!selectedColor) selectedColor = (product.colors && product.colors[0]) || "black";
 
   const imageEl = document.getElementById("modalImage");
   const emojiEl = document.getElementById("modalEmoji");
@@ -179,12 +185,16 @@ function openProductModal(id) {
   colorOptions.innerHTML = (product.colors || []).map(cid => {
     const c = getColor(cid);
     const isActive = cid === selectedColor ? "active" : "";
+    const oos = c.outOfStock ? "oos" : "";
+    const title = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
     return `
-      <button class="color-swatch ${isActive}"
+      <button class="color-swatch ${isActive} ${oos}"
               data-color="${cid}"
+              data-oos="${c.outOfStock ? "1" : "0"}"
               style="--swatch-color: ${c.hex}"
-              title="${c.name}"
-              aria-label="${c.name}">
+              title="${title}"
+              aria-label="${title}"
+              ${c.outOfStock ? "disabled" : ""}>
       </button>
     `;
   }).join("");
@@ -194,6 +204,10 @@ function openProductModal(id) {
   colorOptions.querySelectorAll(".color-swatch").forEach(btn => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
+      if (btn.dataset.oos === "1") {
+        showToast("That color is out of stock");
+        return;
+      }
       selectedColor = btn.dataset.color;
       colorOptions.querySelectorAll(".color-swatch").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
@@ -217,8 +231,9 @@ function closeProductModal() {
 function updateSelectedColorLabel() {
   if (!selectedColor) return;
   const c = getColor(selectedColor);
-  selectedColorLabel.textContent = c.name;
-  selectedColorLabel.style.color = (c.hex === "#f5f5f5" || c.hex === "#e6a817") ? "#ccc" : c.hex;
+  selectedColorLabel.textContent = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
+  const light = ["#f5f5f5", "#e6a817", "#f5d000", "#d8eef5"];
+  selectedColorLabel.style.color = light.includes(c.hex) ? "#ccc" : c.hex;
 }
 
 /* ===== Cart Functions ===== */
@@ -231,6 +246,10 @@ function addToCartWithColor() {
   if (!selectedProduct || !selectedColor) return;
 
   const color = getColor(selectedColor);
+  if (color.outOfStock) {
+    showToast("That color is out of stock");
+    return;
+  }
   const cartKey = `${selectedProduct.id}-${selectedColor}`;
 
   const existing = cart.find(item => item.cartKey === cartKey);

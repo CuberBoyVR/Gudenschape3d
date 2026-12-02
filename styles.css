@@ -1266,3 +1266,22 @@ button {
   opacity: 1;
   pointer-events: auto;
 }
+
+/* Out of stock color swatch */
+.color-swatch.oos {
+  opacity: 0.35;
+  cursor: not-allowed;
+  position: relative;
+}
+.color-swatch.oos::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent 46%, #ff6b6b 48%, #ff6b6b 52%, transparent 54%);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.color-swatch.oos:hover {
+  transform: none;
+  border-color: transparent;
+}
