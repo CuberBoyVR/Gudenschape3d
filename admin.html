@@ -321,8 +321,20 @@
           </div>
 
           <div class="form-group">
-            <label>Available Colors</label>
+            <label>Primary Colors</label>
             <div class="color-grid" id="colorGrid"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="color-check" style="margin-bottom:0.5rem;">
+              <input type="checkbox" id="enableSecondary">
+              Enable secondary color for this product
+            </label>
+            <div id="secondaryWrap" style="display:none;">
+              <label style="display:block;font-size:0.8rem;color:var(--text-muted);margin-bottom:0.3rem;">Secondary color options</label>
+              <div class="color-grid" id="secondaryColorGrid"></div>
+              <p class="hint">Customers can pick a second color (for dual-color prints).</p>
+            </div>
           </div>
 
           <div style="display:flex;gap:0.5rem;margin-top:1.2rem;">
@@ -395,7 +407,7 @@
     }
 
     // Build color checkboxes
-    function buildColorGrid(selected = []) {
+    function buildColorGrid(selected = [], secondarySelected = []) {
       const grid = document.getElementById("colorGrid");
       grid.innerHTML = DEFAULT_COLORS.map(c => `
         <label class="color-check">
@@ -404,10 +416,32 @@
           ${c.name}${c.outOfStock ? " (OOS)" : ""}
         </label>
       `).join("");
+
+      const sec = document.getElementById("secondaryColorGrid");
+      if (sec) {
+        sec.innerHTML = DEFAULT_COLORS.map(c => `
+          <label class="color-check">
+            <input type="checkbox" value="${c.id}" ${secondarySelected.includes(c.id) ? "checked" : ""}>
+            <span class="swatch" style="background:${c.hex}"></span>
+            ${c.name}${c.outOfStock ? " (OOS)" : ""}
+          </label>
+        `).join("");
+      }
     }
 
     function getSelectedColors() {
       return Array.from(document.querySelectorAll("#colorGrid input:checked")).map(i => i.value);
+    }
+
+    function getSelectedSecondaryColors() {
+      return Array.from(document.querySelectorAll("#secondaryColorGrid input:checked")).map(i => i.value);
+    }
+
+    function setSecondaryEnabled(on) {
+      const cb = document.getElementById("enableSecondary");
+      const wrap = document.getElementById("secondaryWrap");
+      if (cb) cb.checked = !!on;
+      if (wrap) wrap.style.display = on ? "block" : "none";
     }
 
     function renderList() {
@@ -446,7 +480,8 @@
       document.getElementById("cancelBtn").style.display = "none";
       currentImages = [];
       renderMultiImages();
-      buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"]);
+      buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"], []);
+      setSecondaryEnabled(false);
     }
 
     function editProduct(id) {
@@ -470,7 +505,8 @@
       }
       renderMultiImages();
 
-      buildColorGrid(p.colors || []);
+      buildColorGrid(p.colors || [], p.secondaryColors || []);
+      setSecondaryEnabled(!!(p.secondaryColors && p.secondaryColors.length));
       document.getElementById("formTitle").textContent = "Edit Product";
       document.getElementById("saveBtn").textContent = "Save Changes";
       document.getElementById("cancelBtn").style.display = "inline-flex";
@@ -543,6 +579,8 @@
       const badge = document.getElementById("badge").value || null;
       const emoji = document.getElementById("emoji").value.trim() || "📦";
       const colors = getSelectedColors();
+      const secondaryEnabled = document.getElementById("enableSecondary")?.checked;
+      const secondaryColors = secondaryEnabled ? getSelectedSecondaryColors() : [];
       const editId = document.getElementById("editId").value;
 
       if (!title || isNaN(price)) {
@@ -550,7 +588,11 @@
         return;
       }
       if (colors.length === 0) {
-        showToast("Select at least one color");
+        showToast("Select at least one primary color");
+        return;
+      }
+      if (secondaryEnabled && secondaryColors.length === 0) {
+        showToast("Select at least one secondary color, or turn secondary off");
         return;
       }
 
@@ -565,7 +607,8 @@
         image: currentImages[0] || "",
         description,
         badge,
-        colors
+        colors,
+        secondaryColors
       };
 
       if (editId) {
@@ -631,7 +674,11 @@
     }
 
     // Init
-    buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"]);
+    buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"], []);
+    setSecondaryEnabled(false);
+    document.getElementById("enableSecondary").addEventListener("change", function() {
+      setSecondaryEnabled(this.checked);
+    });
     renderMultiImages();
     loadLocal();
   </script>

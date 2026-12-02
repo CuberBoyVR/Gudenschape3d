@@ -5,6 +5,7 @@ let cart = JSON.parse(localStorage.getItem("nexaprint-cart")) || [];
 let currentFilter = "all";
 let selectedProduct = null;
 let selectedColor = null;
+let selectedSecondary = null;
 
 /* ===== DOM ===== */
 const productGrid = document.getElementById("productGrid");
@@ -215,6 +216,59 @@ function openProductModal(id) {
     });
   });
 
+  // Secondary colors
+  const secSection = document.getElementById("secondaryColorSection");
+  const secOptions = document.getElementById("secondaryColorOptions");
+  const secLabel = document.getElementById("selectedSecondaryLabel");
+  const secList = product.secondaryColors || [];
+
+  if (secList.length && secSection && secOptions) {
+    secSection.style.display = "block";
+    selectedSecondary = null;
+    for (const cid of secList) {
+      const c = getColor(cid);
+      if (!c.outOfStock) { selectedSecondary = cid; break; }
+    }
+    if (!selectedSecondary) selectedSecondary = secList[0];
+
+    secOptions.innerHTML = secList.map(cid => {
+      const c = getColor(cid);
+      const isActive = cid === selectedSecondary ? "active" : "";
+      const oos = c.outOfStock ? "oos" : "";
+      const title = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
+      return `
+        <button class="color-swatch ${isActive} ${oos}"
+                data-color="${cid}"
+                data-oos="${c.outOfStock ? "1" : "0"}"
+                style="--swatch-color: ${c.hex}"
+                title="${title}"
+                ${c.outOfStock ? "disabled" : ""}>
+        </button>`;
+    }).join("");
+
+    const sc = getColor(selectedSecondary);
+    if (secLabel) secLabel.textContent = sc.outOfStock ? `${sc.name} (Out of Stock)` : sc.name;
+
+    secOptions.querySelectorAll(".color-swatch").forEach(btn => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (btn.dataset.oos === "1") {
+          showToast("That color is out of stock");
+          return;
+        }
+        selectedSecondary = btn.dataset.color;
+        secOptions.querySelectorAll(".color-swatch").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const c = getColor(selectedSecondary);
+        if (secLabel) secLabel.textContent = c.name;
+      });
+    });
+  } else {
+    selectedSecondary = null;
+    if (secSection) secSection.style.display = "none";
+    if (secOptions) secOptions.innerHTML = "";
+  }
+
   productModal.classList.add("open");
   modalOverlay.classList.add("open");
   document.body.style.overflow = "hidden";
@@ -226,6 +280,7 @@ function closeProductModal() {
   document.body.style.overflow = "";
   selectedProduct = null;
   selectedColor = null;
+  selectedSecondary = null;
 }
 
 function updateSelectedColorLabel() {
@@ -250,7 +305,24 @@ function addToCartWithColor() {
     showToast("That color is out of stock");
     return;
   }
-  const cartKey = `${selectedProduct.id}-${selectedColor}`;
+
+  let secondaryName = null;
+  let secondaryHex = null;
+  let secondaryId = null;
+  if (selectedSecondary) {
+    const sc = getColor(selectedSecondary);
+    if (sc.outOfStock) {
+      showToast("Secondary color is out of stock");
+      return;
+    }
+    secondaryId = selectedSecondary;
+    secondaryName = sc.name;
+    secondaryHex = sc.hex;
+  }
+
+  const cartKey = secondaryId
+    ? `${selectedProduct.id}-${selectedColor}-${secondaryId}`
+    : `${selectedProduct.id}-${selectedColor}`;
 
   const existing = cart.find(item => item.cartKey === cartKey);
   if (existing) {
@@ -267,12 +339,16 @@ function addToCartWithColor() {
       colorId: selectedColor,
       colorName: color.name,
       colorHex: color.hex,
+      secondaryId,
+      secondaryName,
+      secondaryHex,
       qty: 1
     });
   }
 
   saveCart();
-  showToast(`${selectedProduct.title} (${color.name}) added to cart`);
+  const colorText = secondaryName ? `${color.name} + ${secondaryName}` : color.name;
+  showToast(`${selectedProduct.title} (${colorText}) added to cart`);
   closeProductModal();
 }
 
@@ -308,7 +384,8 @@ function updateCartUI() {
           <div class="cart-item-title">${item.title}</div>
           <div class="cart-item-meta">
             <span class="cart-color-dot" style="background:${item.colorHex}"></span>
-            ${item.colorName} · $${Number(item.price).toFixed(2)}
+            ${item.secondaryHex ? `<span class="cart-color-dot" style="background:${item.secondaryHex}"></span>` : ""}
+            ${item.secondaryName ? `${item.colorName} + ${item.secondaryName}` : item.colorName} · $${Number(item.price).toFixed(2)}
           </div>
           <div class="cart-item-actions">
             <button class="qty-btn" data-action="dec" data-key="${item.cartKey}">−</button>
@@ -487,9 +564,10 @@ checkoutForm.addEventListener("submit", async (e) => {
   if (!firstName || !lastName) return;
 
   const name = `${firstName} ${lastName}`;
-  const lines = cart.map(item =>
-    `• ${item.title} (${item.colorName}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`
-  );
+  const lines = cart.map(item => {
+    const colors = item.secondaryName ? `${item.colorName} + ${item.secondaryName}` : item.colorName;
+    return `• ${item.title} (${colors}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`;
+  });
   const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
   const summary =
     `SHOP ORDER\n\n` +
