@@ -336,6 +336,66 @@ function showToast(message) {
 }
 
 /* ===== Forms (demo) ===== */
+async function uploadFileToHost(file) {
+  // 1) EasySend – free, no API key, designed for browser uploads
+  try {
+    const fd = new FormData();
+    fd.append("files[]", file, file.name);
+    const res = await fetch("https://easysend.co/api/v1/upload", {
+      method: "POST",
+      body: fd
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const link =
+        data.share_url ||
+        data.url ||
+        (data.files && data.files[0] && (data.files[0].url || data.files[0].share_url)) ||
+        null;
+      if (link) return link;
+    }
+  } catch (err) {
+    console.warn("EasySend upload failed", err);
+  }
+
+  // 2) Litterbox (Catbox temporary) – up to 1GB, keeps files 72h
+  try {
+    const fd = new FormData();
+    fd.append("reqtype", "fileupload");
+    fd.append("time", "72h");
+    fd.append("fileToUpload", file, file.name);
+    const res = await fetch("https://litterbox.catbox.moe/resources/internals/api.php", {
+      method: "POST",
+      body: fd
+    });
+    if (res.ok) {
+      const link = (await res.text()).trim();
+      if (link.startsWith("http")) return link;
+    }
+  } catch (err) {
+    console.warn("Litterbox upload failed", err);
+  }
+
+  // 3) Catbox permanent anonymous
+  try {
+    const fd = new FormData();
+    fd.append("reqtype", "fileupload");
+    fd.append("fileToUpload", file, file.name);
+    const res = await fetch("https://catbox.moe/user/api.php", {
+      method: "POST",
+      body: fd
+    });
+    if (res.ok) {
+      const link = (await res.text()).trim();
+      if (link.startsWith("http")) return link;
+    }
+  } catch (err) {
+    console.warn("Catbox upload failed", err);
+  }
+
+  return null;
+}
+
 document.getElementById("quoteForm").addEventListener("submit", async e => {
   e.preventDefault();
 
@@ -351,51 +411,57 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
     return;
   }
 
-  // Size check (~50 MB total to keep uploads reasonable)
-  const totalBytes = files.reduce((s, f) => s + f.size, 0);
-  if (totalBytes > 50 * 1024 * 1024) {
-    showToast("Total file size too large (max ~50 MB). Use a Drive/Dropbox link instead.");
-    return;
+  const submitBtn = form.querySelector('button[type="submit"]');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = files.length ? "Uploading files..." : "Sending...";
   }
 
-  showToast(files.length ? "Uploading files..." : "Sending quote request...");
-
   const uploadedLinks = [];
+  const failedFiles = [];
 
   try {
-    for (const file of files) {
-      const fd = new FormData();
-      fd.append("file", file);
-      // Temporary host – links work for ~14 days (enough for a quote)
-      const up = await fetch("https://file.io/?expires=14d", {
-        method: "POST",
-        body: fd
-      });
-      const upData = await up.json();
-      if (upData && upData.success && upData.link) {
-        uploadedLinks.push(`${file.name} → ${upData.link}`);
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (submitBtn) submitBtn.textContent = `Uploading ${i + 1}/${files.length}...`;
+      const link = await uploadFileToHost(file);
+      if (link) {
+        uploadedLinks.push(`${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB) → ${link}`);
       } else {
-        uploadedLinks.push(`${file.name} → (upload failed – ask customer to resend)`);
+        failedFiles.push(file.name);
       }
     }
 
+    // If user attached files but NONE uploaded, stop and tell them
+    if (files.length > 0 && uploadedLinks.length === 0) {
+      showToast("File upload failed. Please try smaller files or a ZIP.");
+      alert("Could not upload your files. Please try again, use a smaller file/ZIP, or paste a Google Drive link in the description.");
+      return;
+    }
+
+    if (submitBtn) submitBtn.textContent = "Sending request...";
+
     const fileSection = uploadedLinks.length
-      ? uploadedLinks.join("\n")
+      ? `DOWNLOAD LINKS:\n${uploadedLinks.join("\n")}`
       : "No files attached";
+
+    const failNote = failedFiles.length
+      ? `\n\nFailed to upload: ${failedFiles.join(", ")}`
+      : "";
 
     const message =
       `Custom quote request\n\n` +
       `Name: ${name}\n` +
       `Email: ${email}\n\n` +
       `Description:\n${description}\n\n` +
-      `Files:\n${fileSection}`;
+      `${fileSection}${failNote}`;
 
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
-        subject: "NexaPrint Custom Quote Request",
+        subject: `NexaPrint Custom Quote - ${name}`,
         from_name: "NexaPrint Shop",
         name,
         email,
@@ -408,15 +474,22 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
       form.reset();
       openSuccessModal(
         "Quote request received!",
-        "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
+        uploadedLinks.length
+          ? "Thanks! Your files were uploaded and your quote request was sent. We'll reply within 24 hours."
+          : "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
       );
     } else {
-      showToast("Could not send. Please try again or email us.");
+      showToast("Could not send request. Please try again.");
       console.error(data);
     }
   } catch (err) {
     console.error(err);
-    showToast("Upload failed. Please paste a Drive/Dropbox link in the description instead.");
+    showToast("Something went wrong. Please try again.");
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Request Quote";
+    }
   }
 });
 
