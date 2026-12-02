@@ -280,6 +280,39 @@
   </form>
 
 
+  <!-- Checkout Form Modal -->
+  <div class="modal-overlay" id="checkoutOverlay"></div>
+  <div class="checkout-modal" id="checkoutModal">
+    <button class="modal-close" id="checkoutClose" aria-label="Close">×</button>
+    <h2>Checkout</h2>
+    <p class="checkout-sub">Enter your name to place the order. We'll email you to arrange payment and shipping.</p>
+    <form id="checkoutForm">
+      <div class="form-group">
+        <label for="checkoutFirst">First name</label>
+        <input type="text" id="checkoutFirst" required placeholder="First name" autocomplete="given-name" />
+      </div>
+      <div class="form-group">
+        <label for="checkoutLast">Last name</label>
+        <input type="text" id="checkoutLast" required placeholder="Last name" autocomplete="family-name" />
+      </div>
+      <div class="form-group">
+        <label for="checkoutNote">Order notes (optional)</label>
+        <textarea id="checkoutNote" rows="3" placeholder="Color preferences, deadline, shipping notes..."></textarea>
+      </div>
+      <div class="checkout-summary" id="checkoutSummary"></div>
+      <button type="submit" class="btn btn-primary btn-full" id="checkoutSubmit">Place Order</button>
+    </form>
+  </div>
+
+  <!-- Success / Order Received Modal -->
+  <div class="modal-overlay" id="successOverlay"></div>
+  <div class="success-modal" id="successModal">
+    <div class="success-icon">✓</div>
+    <h2 id="successTitle">Order received</h2>
+    <p id="successMessage">Thanks! We've got your order and will contact you soon to confirm payment and shipping.</p>
+    <button class="btn btn-primary" id="successClose">Continue shopping</button>
+  </div>
+
   <!-- Toast -->
   <div class="toast" id="toast"></div>
 

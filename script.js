@@ -405,8 +405,11 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
 
     const data = await res.json();
     if (data.success) {
-      showToast("Quote request sent! We'll reply within 24h.");
       form.reset();
+      openSuccessModal(
+        "Quote request received!",
+        "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
+      );
     } else {
       showToast("Could not send. Please try again or email us.");
       console.error(data);
@@ -423,30 +426,83 @@ document.getElementById("contactForm").addEventListener("submit", e => {
   e.target.reset();
 });
 
-checkoutBtn.addEventListener("click", async () => {
+/* ===== Checkout Modal ===== */
+const checkoutModal = document.getElementById("checkoutModal");
+const checkoutOverlay = document.getElementById("checkoutOverlay");
+const checkoutClose = document.getElementById("checkoutClose");
+const checkoutForm = document.getElementById("checkoutForm");
+const checkoutSummary = document.getElementById("checkoutSummary");
+const successModal = document.getElementById("successModal");
+const successOverlay = document.getElementById("successOverlay");
+const successClose = document.getElementById("successClose");
+const successTitle = document.getElementById("successTitle");
+const successMessage = document.getElementById("successMessage");
+
+function openCheckoutModal() {
   if (cart.length === 0) {
     showToast("Your cart is empty");
     return;
   }
-
-  // Ask for customer name only
-  const firstName = prompt("First name:");
-  if (!firstName) return;
-
-  const lastName = prompt("Last name:");
-  if (!lastName) return;
-
-  const name = `${firstName.trim()} ${lastName.trim()}`;
-
-  // Build order summary
-  const lines = cart.map(item => {
-    return `• ${item.title} (${item.colorName}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`;
-  });
-
   const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const summary = lines.join("\n") + `\n\nTOTAL: $${total.toFixed(2)}`;
+  const count = cart.reduce((sum, i) => sum + i.qty, 0);
+  checkoutSummary.innerHTML = `<strong>${count} item${count === 1 ? "" : "s"}</strong> · Total <strong>$${total.toFixed(2)}</strong>`;
+  checkoutForm.reset();
+  checkoutModal.classList.add("open");
+  checkoutOverlay.classList.add("open");
+  document.body.style.overflow = "hidden";
+  closeCartDrawer();
+}
 
-  showToast("Sending your order...");
+function closeCheckoutModal() {
+  checkoutModal.classList.remove("open");
+  checkoutOverlay.classList.remove("open");
+  document.body.style.overflow = "";
+}
+
+function openSuccessModal(title, message) {
+  successTitle.textContent = title;
+  successMessage.textContent = message;
+  successModal.classList.add("open");
+  successOverlay.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+
+function closeSuccessModal() {
+  successModal.classList.remove("open");
+  successOverlay.classList.remove("open");
+  document.body.style.overflow = "";
+}
+
+checkoutBtn.addEventListener("click", openCheckoutModal);
+checkoutClose.addEventListener("click", closeCheckoutModal);
+checkoutOverlay.addEventListener("click", closeCheckoutModal);
+successClose.addEventListener("click", closeSuccessModal);
+successOverlay.addEventListener("click", closeSuccessModal);
+
+checkoutForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const firstName = document.getElementById("checkoutFirst").value.trim();
+  const lastName = document.getElementById("checkoutLast").value.trim();
+  const note = document.getElementById("checkoutNote").value.trim();
+  if (!firstName || !lastName) return;
+
+  const name = `${firstName} ${lastName}`;
+  const lines = cart.map(item =>
+    `• ${item.title} (${item.colorName}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`
+  );
+  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const summary =
+    `SHOP ORDER\n\n` +
+    `Customer: ${name}\n\n` +
+    `Items:\n${lines.join("\n")}\n\n` +
+    `TOTAL: $${total.toFixed(2)}\n` +
+    (note ? `\nNotes: ${note}\n` : "") +
+    `\nPlease contact the customer to arrange payment and shipping.`;
+
+  const submitBtn = document.getElementById("checkoutSubmit");
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Sending...";
 
   try {
     const res = await fetch("https://api.web3forms.com/submit", {
@@ -454,9 +510,10 @@ checkoutBtn.addEventListener("click", async () => {
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
-        subject: "New NexaPrint Order",
+        subject: `NexaPrint Shop Order - $${total.toFixed(2)} - ${name}`,
         from_name: "NexaPrint Shop",
         name: name,
+        email: "order@nexaprint.local",
         message: summary,
         total: `$${total.toFixed(2)}`
       })
@@ -464,17 +521,23 @@ checkoutBtn.addEventListener("click", async () => {
 
     const data = await res.json();
     if (data.success) {
-      showToast("Order sent! We'll contact you soon.");
       cart = [];
       saveCart();
-      closeCartDrawer();
+      closeCheckoutModal();
+      openSuccessModal(
+        "Order received!",
+        "Thanks " + firstName + "! We've got your order and will contact you soon to confirm payment and shipping."
+      );
     } else {
-      showToast("Something went wrong. Please try again or email us.");
-      console.error(data);
+      showToast("Something went wrong. Please try again.");
+      console.error("Web3Forms error:", data);
     }
   } catch (err) {
     console.error(err);
     showToast("Could not send order. Please try again.");
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Place Order";
   }
 });
 
