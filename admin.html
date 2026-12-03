@@ -248,6 +248,45 @@
       font-size: 0.9rem;
     }
     .top-bar a:hover { color: var(--accent); }
+    .stock-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.5rem;
+    }
+    .stock-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    .stock-item .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.15);
+      flex-shrink: 0;
+    }
+    .stock-item label {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin: 0;
+      cursor: pointer;
+      flex: 1;
+    }
+    .stock-item.oos {
+      opacity: 0.7;
+      border-color: rgba(230, 57, 57, 0.4);
+    }
+    .stock-item .oos-tag {
+      font-size: 0.7rem;
+      color: #ff8a8a;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -266,6 +305,12 @@
         <button class="btn btn-primary" id="exportBtn">⬇ Download products.json</button>
       </div>
     </header>
+
+    <div class="card" style="margin-bottom:1.25rem;">
+      <h2>Color Stock</h2>
+      <p class="hint" style="margin-bottom:0.75rem;">Mark colors out of stock. This applies to every product that uses that color.</p>
+      <div class="stock-grid" id="stockGrid"></div>
+    </div>
 
     <div class="layout">
       <!-- Form -->
@@ -362,9 +407,9 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const DEFAULT_COLORS = [
+    const BASE_COLORS = [
       { id: "yellow", name: "Yellow", hex: "#f5d000" },
-      { id: "red",    name: "Red",    hex: "#e63939", outOfStock: true },
+      { id: "red",    name: "Red",    hex: "#e63939" },
       { id: "green",  name: "Green",  hex: "#2f9e44" },
       { id: "clear",  name: "Clear",  hex: "#d8eef5" },
       { id: "gold",   name: "Gold",   hex: "#e6a817" },
@@ -373,6 +418,9 @@
       { id: "orange", name: "Orange", hex: "#f76707" },
       { id: "white",  name: "White",  hex: "#f5f5f5" }
     ];
+
+    // Mutable catalog (includes outOfStock flags)
+    let colorCatalog = BASE_COLORS.map(c => ({ ...c, outOfStock: !!c.outOfStock }));
 
     const CATEGORY_LABELS = {
       functional: "Functional",
@@ -385,31 +433,89 @@
     let currentImages = [];
 
     // Load from localStorage or start empty
+    function applyColorsFromData(colors) {
+      if (!Array.isArray(colors) || !colors.length) return;
+      // Merge imported flags onto base catalog so hex/name stay consistent
+      colorCatalog = BASE_COLORS.map(base => {
+        const found = colors.find(c => c.id === base.id);
+        return {
+          ...base,
+          outOfStock: found ? !!found.outOfStock : false,
+          name: found?.name || base.name,
+          hex: found?.hex || base.hex
+        };
+      });
+      // Also keep any extra custom colors from file
+      colors.forEach(c => {
+        if (!colorCatalog.some(x => x.id === c.id)) {
+          colorCatalog.push({
+            id: c.id,
+            name: c.name || c.id,
+            hex: c.hex || "#888",
+            outOfStock: !!c.outOfStock
+          });
+        }
+      });
+    }
+
     function loadLocal() {
       const saved = localStorage.getItem("nexaprint-admin-products");
       if (saved) {
         try {
           const data = JSON.parse(saved);
           products = data.products || [];
+          applyColorsFromData(data.colors);
         } catch (e) {
           products = [];
         }
       }
+      renderStockGrid();
       renderList();
     }
 
     function saveLocal() {
       const data = {
-        colors: DEFAULT_COLORS,
+        colors: colorCatalog,
         products: products
       };
       localStorage.setItem("nexaprint-admin-products", JSON.stringify(data));
     }
 
+    function renderStockGrid() {
+      const grid = document.getElementById("stockGrid");
+      if (!grid) return;
+      grid.innerHTML = colorCatalog.map(c => `
+        <div class="stock-item ${c.outOfStock ? "oos" : ""}">
+          <span class="swatch" style="background:${c.hex}"></span>
+          <label>
+            <input type="checkbox" data-color-id="${c.id}" ${c.outOfStock ? "checked" : ""}>
+            <span>${c.name}</span>
+            ${c.outOfStock ? '<span class="oos-tag">OOS</span>' : ""}
+          </label>
+        </div>
+      `).join("");
+
+      grid.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.addEventListener("change", () => {
+          const id = cb.dataset.colorId;
+          const color = colorCatalog.find(x => x.id === id);
+          if (!color) return;
+          color.outOfStock = cb.checked;
+          saveLocal();
+          renderStockGrid();
+          // Refresh product form color grids (keep current selections)
+          const primarySelected = getSelectedColors();
+          const secondarySelected = getSelectedSecondaryColors();
+          buildColorGrid(primarySelected, secondarySelected);
+          showToast(color.outOfStock ? `${color.name} marked out of stock` : `${color.name} back in stock`);
+        });
+      });
+    }
+
     // Build color checkboxes
     function buildColorGrid(selected = [], secondarySelected = []) {
       const grid = document.getElementById("colorGrid");
-      grid.innerHTML = DEFAULT_COLORS.map(c => `
+      grid.innerHTML = colorCatalog.map(c => `
         <label class="color-check">
           <input type="checkbox" value="${c.id}" ${selected.includes(c.id) ? "checked" : ""}>
           <span class="swatch" style="background:${c.hex}"></span>
@@ -419,7 +525,7 @@
 
       const sec = document.getElementById("secondaryColorGrid");
       if (sec) {
-        sec.innerHTML = DEFAULT_COLORS.map(c => `
+        sec.innerHTML = colorCatalog.map(c => `
           <label class="color-check">
             <input type="checkbox" value="${c.id}" ${secondarySelected.includes(c.id) ? "checked" : ""}>
             <span class="swatch" style="background:${c.hex}"></span>
@@ -630,7 +736,7 @@
     // Export
     document.getElementById("exportBtn").addEventListener("click", function() {
       const data = {
-        colors: DEFAULT_COLORS,
+        colors: colorCatalog,
         products: products
       };
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -656,8 +762,11 @@
         try {
           const data = JSON.parse(ev.target.result);
           products = data.products || [];
+          applyColorsFromData(data.colors);
           saveLocal();
+          renderStockGrid();
           renderList();
+          buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"], []);
           showToast("Imported " + products.length + " products");
         } catch (err) {
           showToast("Invalid JSON file");
@@ -681,6 +790,7 @@
     });
     renderMultiImages();
     loadLocal();
+    renderStockGrid();
   </script>
 </body>
 </html>
