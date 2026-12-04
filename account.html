@@ -97,6 +97,7 @@
           <div>
             <h1>Account</h1>
             <p>Sign in to track orders and manage your prints.</p>
+            <p id="storageMode" style="font-size:0.8rem;color:var(--text-muted);margin-top:0.35rem;"></p>
           </div>
         </div>
         <div class="auth-card" style="max-width:420px;">
@@ -109,7 +110,7 @@
               <label for="authUsername">Username</label>
               <input type="text" id="authUsername" required placeholder="yourname" autocomplete="username" />
             </div>
-            <div class="form-group" id="emailGroup" style="display:none;">
+            <div class="form-group" id="emailGroup">
               <label for="authEmail">Email</label>
               <input type="email" id="authEmail" placeholder="you@email.com" autocomplete="email" />
             </div>
@@ -142,6 +143,10 @@
   </main>
 
   <div class="toast" id="toast"></div>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
   <script src="store.js"></script>
   <script>
     let mode = "login"; // login | register
@@ -158,6 +163,7 @@
       document.getElementById("tabLogin").classList.toggle("active", m === "login");
       document.getElementById("tabRegister").classList.toggle("active", m === "register");
       document.getElementById("emailGroup").style.display = m === "register" ? "block" : "none";
+      // Email required only for register; optional hint for login (username or email)
       document.getElementById("authSubmit").textContent = m === "login" ? "Log in" : "Create account";
       document.getElementById("authError").style.display = "none";
       document.getElementById("authPassword").autocomplete = m === "login" ? "current-password" : "new-password";
@@ -166,28 +172,37 @@
     document.getElementById("tabLogin").onclick = () => setMode("login");
     document.getElementById("tabRegister").onclick = () => setMode("register");
 
-    document.getElementById("authForm").addEventListener("submit", (e) => {
+    document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const username = document.getElementById("authUsername").value;
       const password = document.getElementById("authPassword").value;
       const email = document.getElementById("authEmail").value;
       const err = document.getElementById("authError");
+      const btn = document.getElementById("authSubmit");
+      err.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Please wait...";
 
-      const result = mode === "login"
-        ? npLogin(username, password)
-        : npRegister(username, password, email);
+      try {
+        const result = mode === "login"
+          ? await npLogin(username, password)
+          : await npRegister(username, password, email);
 
-      if (!result.ok) {
-        err.textContent = result.error;
-        err.style.display = "block";
-        return;
+        if (!result.ok) {
+          err.textContent = result.error;
+          err.style.display = "block";
+          return;
+        }
+        showToast(mode === "login" ? "Logged in" : "Account created");
+        render();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = mode === "login" ? "Log in" : "Create account";
       }
-      showToast(mode === "login" ? "Logged in" : "Account created");
-      render();
     });
 
-    document.getElementById("logoutBtn").onclick = () => {
-      npLogout();
+    document.getElementById("logoutBtn").onclick = async () => {
+      await npLogout();
       showToast("Logged out");
       render();
     };
@@ -219,10 +234,10 @@
       `;
     }
 
-    function renderOrders() {
+    async function renderOrders() {
       const user = npCurrentUser();
       if (!user) return;
-      const orders = npGetOrdersForUser(user.username);
+      const orders = await npGetOrdersForUser(user.username);
       const current = orders.filter(o => !["delivered", "cancelled"].includes(o.status));
       const previous = orders.filter(o => ["delivered", "cancelled"].includes(o.status));
 
@@ -238,9 +253,9 @@
         : `<div class="empty-orders">No previous orders yet.</div>`;
 
       document.querySelectorAll(".cancel-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
           if (!confirm("Cancel this order?")) return;
-          const result = npCancelOrder(btn.dataset.id, user.username);
+          const result = await npCancelOrder(btn.dataset.id, user.username);
           if (!result.ok) {
             showToast(result.error);
             return;
@@ -252,6 +267,13 @@
     }
 
     function render() {
+      const modeEl = document.getElementById("storageMode");
+      if (modeEl) {
+        modeEl.textContent = npStorageMode() === "cloud"
+          ? "Cloud sync is on — orders work across devices."
+          : "Local mode — set up Firebase to sync across Chromebooks.";
+      }
+
       const user = npCurrentUser();
       const out = document.getElementById("loggedOutView");
       const inn = document.getElementById("loggedInView");

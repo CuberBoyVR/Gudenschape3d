@@ -466,7 +466,7 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
   try {
     let savedOrder = null;
     if (typeof npCreateOrder === "function") {
-      savedOrder = npCreateOrder({
+      savedOrder = await npCreateOrder({
         username,
         customerName: name,
         email,
@@ -609,7 +609,7 @@ checkoutForm.addEventListener("submit", async (e) => {
     // Save order locally for account tracking
     let savedOrder = null;
     if (typeof npCreateOrder === "function") {
-      savedOrder = npCreateOrder({
+      savedOrder = await npCreateOrder({
         username,
         customerName: name,
         email: session?.email || "",

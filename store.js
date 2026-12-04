@@ -1,5 +1,5 @@
-/* NexaPrint shared account + orders store (localStorage)
-   Works on the same browser/device. For multi-device production, connect Firebase later. */
+/* NexaPrint account + orders store
+   Uses Firebase (Auth + Firestore) when configured, otherwise localStorage fallback. */
 
 const NP_USERS_KEY = "nexaprint-users";
 const NP_SESSION_KEY = "nexaprint-session";
@@ -14,138 +14,70 @@ const ORDER_STATUSES = [
   { id: "cancelled", label: "Cancelled", step: -1 }
 ];
 
+let _fb = null;
+let _fbReady = null;
+
+function npFirebaseConfigured() {
+  try {
+    return typeof FIREBASE_CONFIG === "object"
+      && FIREBASE_CONFIG.apiKey
+      && !String(FIREBASE_CONFIG.apiKey).includes("PASTE_");
+  } catch {
+    return false;
+  }
+}
+
+function npInitFirebase() {
+  if (_fbReady) return _fbReady;
+  _fbReady = (async () => {
+    if (!npFirebaseConfigured()) return null;
+    if (typeof firebase === "undefined") {
+      console.error("Firebase SDK not loaded");
+      return null;
+    }
+    try {
+      const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+      const auth = firebase.auth();
+      const db = firebase.firestore();
+      _fb = { app, auth, db };
+      return _fb;
+    } catch (err) {
+      console.error("Firebase init failed", err);
+      return null;
+    }
+  })();
+  return _fbReady;
+}
+
 function npGetUsers() {
   try { return JSON.parse(localStorage.getItem(NP_USERS_KEY)) || []; }
   catch { return []; }
 }
-
 function npSaveUsers(users) {
   localStorage.setItem(NP_USERS_KEY, JSON.stringify(users));
 }
-
-function npGetOrders() {
+function npGetOrdersLocal() {
   try { return JSON.parse(localStorage.getItem(NP_ORDERS_KEY)) || []; }
   catch { return []; }
 }
-
-function npSaveOrders(orders) {
+function npSaveOrdersLocal(orders) {
   localStorage.setItem(NP_ORDERS_KEY, JSON.stringify(orders));
 }
-
 function npGetSession() {
   try { return JSON.parse(localStorage.getItem(NP_SESSION_KEY)); }
   catch { return null; }
 }
-
 function npSetSession(user) {
-  if (!user) {
-    localStorage.removeItem(NP_SESSION_KEY);
-    return;
-  }
-  localStorage.setItem(NP_SESSION_KEY, JSON.stringify({
+  if (!user) localStorage.removeItem(NP_SESSION_KEY);
+  else localStorage.setItem(NP_SESSION_KEY, JSON.stringify({
     username: user.username,
-    email: user.email || ""
+    email: user.email || "",
+    uid: user.uid || null
   }));
 }
 
 function npCurrentUser() {
   return npGetSession();
-}
-
-function npRegister(username, password, email) {
-  username = (username || "").trim().toLowerCase();
-  password = password || "";
-  email = (email || "").trim();
-
-  if (!username || username.length < 3) return { ok: false, error: "Username must be at least 3 characters" };
-  if (!password || password.length < 4) return { ok: false, error: "Password must be at least 4 characters" };
-  if (!/^[a-z0-9_]+$/.test(username)) return { ok: false, error: "Username: letters, numbers, underscore only" };
-
-  const users = npGetUsers();
-  if (users.some(u => u.username === username)) {
-    return { ok: false, error: "That username is already taken" };
-  }
-
-  // Simple hash (not bank-level security — fine for this store demo)
-  const passHash = btoa(unescape(encodeURIComponent(password + "::nexaprint")));
-  const user = { username, passHash, email, createdAt: new Date().toISOString() };
-  users.push(user);
-  npSaveUsers(users);
-  npSetSession(user);
-  return { ok: true, user: { username, email } };
-}
-
-function npLogin(username, password) {
-  username = (username || "").trim().toLowerCase();
-  password = password || "";
-  const passHash = btoa(unescape(encodeURIComponent(password + "::nexaprint")));
-  const user = npGetUsers().find(u => u.username === username && u.passHash === passHash);
-  if (!user) return { ok: false, error: "Invalid username or password" };
-  npSetSession(user);
-  return { ok: true, user: { username: user.username, email: user.email } };
-}
-
-function npLogout() {
-  npSetSession(null);
-}
-
-function npCreateOrder(order) {
-  const orders = npGetOrders();
-  const id = "NP-" + Date.now().toString(36).toUpperCase();
-  const full = {
-    id,
-    username: order.username || "guest",
-    customerName: order.customerName || "",
-    email: order.email || "",
-    type: order.type || "shop", // shop | custom
-    items: order.items || [],
-    total: order.total || 0,
-    notes: order.notes || "",
-    message: order.message || "",
-    status: "ordered",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  };
-  orders.unshift(full);
-  npSaveOrders(orders);
-  return full;
-}
-
-function npGetOrdersForUser(username) {
-  username = (username || "").toLowerCase();
-  return npGetOrders().filter(o => o.username === username);
-}
-
-function npGetOrder(id) {
-  return npGetOrders().find(o => o.id === id) || null;
-}
-
-function npUpdateOrderStatus(id, status) {
-  const orders = npGetOrders();
-  const idx = orders.findIndex(o => o.id === id);
-  if (idx === -1) return null;
-  if (!ORDER_STATUSES.some(s => s.id === status)) return null;
-  orders[idx].status = status;
-  orders[idx].updatedAt = new Date().toISOString();
-  npSaveOrders(orders);
-  return orders[idx];
-}
-
-function npCancelOrder(id, username) {
-  const orders = npGetOrders();
-  const idx = orders.findIndex(o => o.id === id);
-  if (idx === -1) return { ok: false, error: "Order not found" };
-  const order = orders[idx];
-  if (username && order.username !== username.toLowerCase()) {
-    return { ok: false, error: "Not your order" };
-  }
-  if (order.status !== "ordered") {
-    return { ok: false, error: "Only orders still in 'Ordered' status can be cancelled" };
-  }
-  order.status = "cancelled";
-  order.updatedAt = new Date().toISOString();
-  npSaveOrders(orders);
-  return { ok: true, order };
 }
 
 function npStatusMeta(statusId) {
@@ -174,4 +106,218 @@ function npProgressHTML(statusId) {
       </div>
     </div>
   `;
+}
+
+async function npRegister(username, password, email) {
+  username = (username || "").trim().toLowerCase();
+  password = password || "";
+  email = (email || "").trim();
+
+  if (!username || username.length < 3) return { ok: false, error: "Username must be at least 3 characters" };
+  if (!password || password.length < 6) return { ok: false, error: "Password must be at least 6 characters" };
+  if (!email || !email.includes("@")) return { ok: false, error: "A real email is required" };
+  if (!/^[a-z0-9_]+$/.test(username)) return { ok: false, error: "Username: letters, numbers, underscore only" };
+
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const cred = await fb.auth.createUserWithEmailAndPassword(email, password);
+      await fb.db.collection("users").doc(cred.user.uid).set({
+        username,
+        email,
+        createdAt: new Date().toISOString()
+      });
+      npSetSession({ username, email, uid: cred.user.uid });
+      return { ok: true, user: { username, email, uid: cred.user.uid } };
+    } catch (err) {
+      console.error(err);
+      let msg = err.message || "Could not create account";
+      if (err.code === "auth/email-already-in-use") msg = "That email is already registered";
+      if (err.code === "auth/weak-password") msg = "Password is too weak";
+      return { ok: false, error: msg };
+    }
+  }
+
+  const users = npGetUsers();
+  if (users.some(u => u.username === username)) return { ok: false, error: "That username is already taken" };
+  if (users.some(u => u.email === email)) return { ok: false, error: "That email is already registered" };
+  const passHash = btoa(unescape(encodeURIComponent(password + "::nexaprint")));
+  const user = { username, passHash, email, createdAt: new Date().toISOString() };
+  users.push(user);
+  npSaveUsers(users);
+  npSetSession(user);
+  return { ok: true, user: { username, email } };
+}
+
+async function npLogin(usernameOrEmail, password) {
+  const raw = (usernameOrEmail || "").trim();
+  const passwordStr = password || "";
+  const fb = await npInitFirebase();
+
+  if (fb) {
+    try {
+      let email = raw;
+      if (!raw.includes("@")) {
+        const snap = await fb.db.collection("users").where("username", "==", raw.toLowerCase()).limit(1).get();
+        if (snap.empty) return { ok: false, error: "Invalid username or password" };
+        email = snap.docs[0].data().email;
+      }
+      const cred = await fb.auth.signInWithEmailAndPassword(email, passwordStr);
+      const doc = await fb.db.collection("users").doc(cred.user.uid).get();
+      const profile = doc.exists ? doc.data() : {};
+      const username = profile.username || (email.split("@")[0]);
+      npSetSession({ username, email: cred.user.email, uid: cred.user.uid });
+      return { ok: true, user: { username, email: cred.user.email, uid: cred.user.uid } };
+    } catch (err) {
+      console.error(err);
+      return { ok: false, error: "Invalid username/email or password" };
+    }
+  }
+
+  const passHash = btoa(unescape(encodeURIComponent(passwordStr + "::nexaprint")));
+  const users = npGetUsers();
+  const user = users.find(u =>
+    (u.username === raw.toLowerCase() || u.email === raw.toLowerCase()) && u.passHash === passHash
+  );
+  if (!user) return { ok: false, error: "Invalid username or password" };
+  npSetSession(user);
+  return { ok: true, user: { username: user.username, email: user.email } };
+}
+
+async function npLogout() {
+  const fb = await npInitFirebase();
+  if (fb) {
+    try { await fb.auth.signOut(); } catch (e) { /* ignore */ }
+  }
+  npSetSession(null);
+}
+
+async function npCreateOrder(order) {
+  const id = "NP-" + Date.now().toString(36).toUpperCase();
+  const session = npCurrentUser();
+  const full = {
+    id,
+    username: order.username || session?.username || "guest",
+    userId: session?.uid || null,
+    customerName: order.customerName || "",
+    email: order.email || session?.email || "",
+    type: order.type || "shop",
+    items: order.items || [],
+    total: order.total || 0,
+    notes: order.notes || "",
+    message: order.message || "",
+    status: "ordered",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+
+  const fb = await npInitFirebase();
+  if (fb && session?.uid) {
+    try {
+      await fb.db.collection("orders").doc(id).set(full);
+      return full;
+    } catch (err) {
+      console.error("Firestore order save failed, using local", err);
+    }
+  }
+
+  const orders = npGetOrdersLocal();
+  orders.unshift(full);
+  npSaveOrdersLocal(orders);
+  return full;
+}
+
+async function npGetOrders() {
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const snap = await fb.db.collection("orders").orderBy("createdAt", "desc").get();
+      return snap.docs.map(d => d.data());
+    } catch (err) {
+      console.error("Firestore get orders failed", err);
+    }
+  }
+  return npGetOrdersLocal();
+}
+
+async function npGetOrdersForUser(username) {
+  username = (username || "").toLowerCase();
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const snap = await fb.db.collection("orders")
+        .where("username", "==", username)
+        .get();
+      const list = snap.docs.map(d => d.data());
+      list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      return list;
+    } catch (err) {
+      console.error("Firestore user orders failed", err);
+    }
+  }
+  return npGetOrdersLocal().filter(o => o.username === username);
+}
+
+async function npUpdateOrderStatus(id, status) {
+  if (!ORDER_STATUSES.some(s => s.id === status)) return null;
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const ref = fb.db.collection("orders").doc(id);
+      await ref.update({ status, updatedAt: new Date().toISOString() });
+      const doc = await ref.get();
+      return doc.exists ? doc.data() : null;
+    } catch (err) {
+      console.error("Firestore status update failed", err);
+    }
+  }
+  const orders = npGetOrdersLocal();
+  const idx = orders.findIndex(o => o.id === id);
+  if (idx === -1) return null;
+  orders[idx].status = status;
+  orders[idx].updatedAt = new Date().toISOString();
+  npSaveOrdersLocal(orders);
+  return orders[idx];
+}
+
+async function npCancelOrder(id, username) {
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const ref = fb.db.collection("orders").doc(id);
+      const doc = await ref.get();
+      if (!doc.exists) return { ok: false, error: "Order not found" };
+      const order = doc.data();
+      if (username && order.username !== username.toLowerCase()) {
+        return { ok: false, error: "Not your order" };
+      }
+      if (order.status !== "ordered") {
+        return { ok: false, error: "Only orders still in 'Ordered' status can be cancelled" };
+      }
+      await ref.update({ status: "cancelled", updatedAt: new Date().toISOString() });
+      return { ok: true, order: { ...order, status: "cancelled" } };
+    } catch (err) {
+      console.error(err);
+      return { ok: false, error: "Could not cancel order" };
+    }
+  }
+
+  const orders = npGetOrdersLocal();
+  const idx = orders.findIndex(o => o.id === id);
+  if (idx === -1) return { ok: false, error: "Order not found" };
+  const order = orders[idx];
+  if (username && order.username !== username.toLowerCase()) {
+    return { ok: false, error: "Not your order" };
+  }
+  if (order.status !== "ordered") {
+    return { ok: false, error: "Only orders still in 'Ordered' status can be cancelled" };
+  }
+  order.status = "cancelled";
+  order.updatedAt = new Date().toISOString();
+  npSaveOrdersLocal(orders);
+  return { ok: true, order };
+}
+
+function npStorageMode() {
+  return npFirebaseConfigured() ? "cloud" : "local";
 }

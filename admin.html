@@ -341,7 +341,7 @@
 
     <div class="card" style="margin-bottom:1.25rem;">
       <h2>Orders</h2>
-      <p class="hint" style="margin-bottom:0.75rem;">Update order status so customers can see progress on their Account page.</p>
+      <p class="hint" style="margin-bottom:0.75rem;">Update order status so customers can see progress on their Account page. With Firebase configured, orders from any device appear here.</p>
       <div id="adminOrders"><p class="hint">Loading orders…</p></div>
     </div>
 
@@ -439,6 +439,10 @@
   <input type="file" id="importFile" accept=".json" style="display:none" />
   <div class="toast" id="toast"></div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
   <script src="store.js"></script>
   <script>
     const BASE_COLORS = [
@@ -817,13 +821,14 @@
     }
 
 
-    function renderAdminOrders() {
+    async function renderAdminOrders() {
       const box = document.getElementById("adminOrders");
-      if (!box || typeof npGetOrders !== "function") {
-        if (box) box.innerHTML = "<p class='hint'>Order system not loaded.</p>";
+      if (!box) return;
+      if (typeof npGetOrders !== "function") {
+        box.innerHTML = "<p class='hint'>Order system not loaded. Make sure <code>store.js</code> and <code>firebase-config.js</code> are uploaded next to admin.html.</p>";
         return;
       }
-      const orders = npGetOrders();
+      const orders = await npGetOrders();
       if (!orders.length) {
         box.innerHTML = "<p class='hint'>No orders yet. Orders appear here when customers place them on this browser/device.</p>";
         return;
@@ -857,8 +862,8 @@
       }).join("");
 
       box.querySelectorAll(".order-status-select").forEach(sel => {
-        sel.addEventListener("change", () => {
-          const updated = npUpdateOrderStatus(sel.dataset.id, sel.value);
+        sel.addEventListener("change", async () => {
+          const updated = await npUpdateOrderStatus(sel.dataset.id, sel.value);
           if (updated) {
             showToast("Order " + sel.dataset.id + " → " + sel.value);
             renderAdminOrders();
