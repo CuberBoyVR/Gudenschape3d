@@ -287,6 +287,33 @@
       color: #ff8a8a;
       font-weight: 600;
     }
+
+    .admin-order {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 0.65rem;
+      background: var(--bg);
+    }
+    .admin-order-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.4rem;
+    }
+    .admin-order-top strong { font-size: 0.95rem; }
+    .admin-order-meta { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+    .admin-order-items { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.65rem; white-space: pre-line; }
+    .admin-order select {
+      width: 100%;
+      max-width: 220px;
+      padding: 0.4rem 0.55rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -310,6 +337,12 @@
       <h2>Color Stock</h2>
       <p class="hint" style="margin-bottom:0.75rem;">Mark colors out of stock. This applies to every product that uses that color.</p>
       <div class="stock-grid" id="stockGrid"></div>
+    </div>
+
+    <div class="card" style="margin-bottom:1.25rem;">
+      <h2>Orders</h2>
+      <p class="hint" style="margin-bottom:0.75rem;">Update order status so customers can see progress on their Account page.</p>
+      <div id="adminOrders"><p class="hint">Loading orders…</p></div>
     </div>
 
     <div class="layout">
@@ -406,6 +439,7 @@
   <input type="file" id="importFile" accept=".json" style="display:none" />
   <div class="toast" id="toast"></div>
 
+  <script src="store.js"></script>
   <script>
     const BASE_COLORS = [
       { id: "yellow", name: "Yellow", hex: "#f5d000" },
@@ -782,6 +816,59 @@
       setTimeout(() => t.classList.remove("show"), 2200);
     }
 
+
+    function renderAdminOrders() {
+      const box = document.getElementById("adminOrders");
+      if (!box || typeof npGetOrders !== "function") {
+        if (box) box.innerHTML = "<p class='hint'>Order system not loaded.</p>";
+        return;
+      }
+      const orders = npGetOrders();
+      if (!orders.length) {
+        box.innerHTML = "<p class='hint'>No orders yet. Orders appear here when customers place them on this browser/device.</p>";
+        return;
+      }
+      box.innerHTML = orders.map(o => {
+        const date = new Date(o.createdAt).toLocaleString();
+        let itemsText = "";
+        if (o.type === "custom") {
+          itemsText = (o.message || "Custom request") + (o.notes ? "\nLinks: " + o.notes : "");
+        } else {
+          itemsText = (o.items || []).map(i => {
+            const colors = i.secondaryName ? i.colorName + " + " + i.secondaryName : (i.colorName || "");
+            return "• " + i.title + (colors ? " (" + colors + ")" : "") + " × " + i.qty;
+          }).join("\n") || "—";
+        }
+        const options = ORDER_STATUSES.map(s =>
+          `<option value="${s.id}" ${o.status === s.id ? "selected" : ""}>${s.label}</option>`
+        ).join("");
+        return `
+          <div class="admin-order" data-id="${o.id}">
+            <div class="admin-order-top">
+              <strong>${o.id}</strong>
+              <span style="font-size:0.8rem;color:var(--text-muted)">@${o.username}</span>
+            </div>
+            <div class="admin-order-meta">${o.type} · ${o.customerName || ""} · ${date}${o.total ? " · $" + Number(o.total).toFixed(2) : ""}</div>
+            <div class="admin-order-items">${itemsText}</div>
+            <label style="font-size:0.8rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Status</label>
+            <select class="order-status-select" data-id="${o.id}">${options}</select>
+          </div>
+        `;
+      }).join("");
+
+      box.querySelectorAll(".order-status-select").forEach(sel => {
+        sel.addEventListener("change", () => {
+          const updated = npUpdateOrderStatus(sel.dataset.id, sel.value);
+          if (updated) {
+            showToast("Order " + sel.dataset.id + " → " + sel.value);
+            renderAdminOrders();
+          } else {
+            showToast("Could not update status");
+          }
+        });
+      });
+    }
+
     // Init
     buildColorGrid(["yellow", "green", "clear", "gold", "blue", "black", "orange", "white"], []);
     setSecondaryEnabled(false);
@@ -791,6 +878,7 @@
     renderMultiImages();
     loadLocal();
     renderStockGrid();
+    renderAdminOrders();
   </script>
 </body>
 </html>

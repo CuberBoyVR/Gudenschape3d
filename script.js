@@ -452,23 +452,43 @@ document.getElementById("quoteForm").addEventListener("submit", async e => {
     submitBtn.textContent = "Sending...";
   }
 
+  const session = (typeof npCurrentUser === "function" && npCurrentUser()) || null;
+  const username = session ? session.username : "guest";
+
   const message =
     `Custom quote request\n\n` +
+    `Username: ${username}\n` +
     `Name: ${name}\n` +
     `Email: ${email}\n\n` +
     `Description:\n${description}\n\n` +
     `File links:\n${fileLinks || "No links provided"}`;
 
   try {
+    let savedOrder = null;
+    if (typeof npCreateOrder === "function") {
+      savedOrder = npCreateOrder({
+        username,
+        customerName: name,
+        email,
+        type: "custom",
+        items: [],
+        total: 0,
+        notes: fileLinks || "",
+        message: description
+      });
+    }
+
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
-        subject: `NexaPrint Custom Quote - ${name}`,
+        subject: `NexaPrint Custom Quote - ${username} - ${name}`,
         from_name: "NexaPrint Shop",
         name,
         email,
+        username,
+        order_id: savedOrder ? savedOrder.id : "",
         message,
         file_links: fileLinks || "none"
       })
@@ -569,8 +589,12 @@ checkoutForm.addEventListener("submit", async (e) => {
     return `• ${item.title} (${colors}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`;
   });
   const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const session = (typeof npCurrentUser === "function" && npCurrentUser()) || null;
+  const username = session ? session.username : "guest";
+
   const summary =
     `SHOP ORDER\n\n` +
+    `Username: ${username}\n` +
     `Customer: ${name}\n\n` +
     `Items:\n${lines.join("\n")}\n\n` +
     `TOTAL: $${total.toFixed(2)}\n` +
@@ -582,15 +606,37 @@ checkoutForm.addEventListener("submit", async (e) => {
   submitBtn.textContent = "Sending...";
 
   try {
+    // Save order locally for account tracking
+    let savedOrder = null;
+    if (typeof npCreateOrder === "function") {
+      savedOrder = npCreateOrder({
+        username,
+        customerName: name,
+        email: session?.email || "",
+        type: "shop",
+        items: cart.map(i => ({
+          title: i.title,
+          qty: i.qty,
+          price: i.price,
+          colorName: i.colorName,
+          secondaryName: i.secondaryName || null
+        })),
+        total,
+        notes: note
+      });
+    }
+
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
-        subject: `NexaPrint Shop Order - $${total.toFixed(2)} - ${name}`,
+        subject: `NexaPrint Shop Order - $${total.toFixed(2)} - ${username} - ${name}`,
         from_name: "NexaPrint Shop",
         name: name,
-        email: "order@nexaprint.local",
+        email: session?.email || "order@nexaprint.local",
+        username: username,
+        order_id: savedOrder ? savedOrder.id : "",
         message: summary,
         total: `$${total.toFixed(2)}`
       })
@@ -601,9 +647,12 @@ checkoutForm.addEventListener("submit", async (e) => {
       cart = [];
       saveCart();
       closeCheckoutModal();
+      const trackNote = session
+        ? " Track it anytime on your Account page."
+        : " Create an account next time to track order progress.";
       openSuccessModal(
         "Order received!",
-        "Thanks " + firstName + "! We've got your order and will contact you soon to confirm payment and shipping."
+        "Thanks " + firstName + "! Order " + (savedOrder ? savedOrder.id + " " : "") + "is in. We'll contact you soon." + trackNote
       );
     } else {
       showToast("Something went wrong. Please try again.");
