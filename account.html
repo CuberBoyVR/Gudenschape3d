@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>My Account | NexaPrint</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <style>
@@ -13,75 +11,37 @@
     .account-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.75rem; flex-wrap: wrap; }
     .account-header h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1.75rem; }
     .account-header p { color: var(--text-muted); margin-top: 0.25rem; }
-    .auth-card, .order-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.5rem;
-      margin-bottom: 1rem;
-    }
-    .auth-card h2 { font-family: 'Space Grotesk', sans-serif; margin-bottom: 0.5rem; }
-    .auth-card .sub { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem; }
+    .auth-card, .order-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; margin-bottom: 1rem; }
     .auth-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
-    .auth-tabs button {
-      flex: 1; padding: 0.6rem; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--bg); color: var(--text-muted); cursor: pointer; font-weight: 600;
-    }
+    .auth-tabs button { flex: 1; padding: 0.6rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text-muted); cursor: pointer; font-weight: 600; }
     .auth-tabs button.active { background: var(--accent); color: #041016; border-color: var(--accent); }
     .order-card h3 { font-size: 1.05rem; margin-bottom: 0.35rem; }
     .order-meta { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 0.85rem; }
     .order-items { font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1rem; line-height: 1.5; }
     .order-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
-    .btn-danger {
-      background: transparent; border: 1px solid rgba(230,57,57,0.5); color: #ff8a8a;
-      padding: 0.45rem 0.9rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
-    }
-    .btn-danger:hover { background: rgba(230,57,57,0.12); }
+    .btn-danger { background: transparent; border: 1px solid rgba(230,57,57,0.5); color: #ff8a8a; padding: 0.45rem 0.9rem; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
     .empty-orders { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); }
     .section-title { font-family: 'Space Grotesk', sans-serif; font-size: 1.15rem; margin: 1.75rem 0 0.85rem; }
-    .badge-status {
-      display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px;
-      font-size: 0.75rem; font-weight: 600; background: rgba(0,212,170,0.12); color: var(--accent);
-    }
+    .badge-status { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: rgba(0,212,170,0.12); color: var(--accent); }
     .badge-status.cancelled { background: rgba(230,57,57,0.15); color: #ff8a8a; }
     .badge-status.delivered { background: rgba(47,158,68,0.15); color: #69db7c; }
-
-    /* Progress bar */
     .order-progress { margin: 0.75rem 0 0.25rem; }
-    .order-progress.cancelled { padding: 0.5rem 0; }
     .progress-cancelled { color: #ff8a8a; font-weight: 600; font-size: 0.9rem; }
-    .progress-track {
-      height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-bottom: 0.75rem;
-    }
-    .progress-fill {
-      height: 100%; background: linear-gradient(90deg, var(--accent), #69db7c); border-radius: 99px;
-      transition: width 0.35s ease;
-    }
-    .progress-steps {
-      display: flex; justify-content: space-between; gap: 0.25rem;
-    }
-    .progress-step {
-      flex: 1; text-align: center; font-size: 0.68rem; color: var(--text-muted);
-    }
-    .progress-step .dot {
-      display: block; width: 10px; height: 10px; border-radius: 50%;
-      background: var(--border); margin: 0 auto 0.35rem;
-    }
+    .progress-track { height: 6px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-bottom: 0.75rem; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #69db7c); border-radius: 99px; }
+    .progress-steps { display: flex; justify-content: space-between; gap: 0.25rem; }
+    .progress-step { flex: 1; text-align: center; font-size: 0.68rem; color: var(--text-muted); }
+    .progress-step .dot { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--border); margin: 0 auto 0.35rem; }
     .progress-step.done .dot { background: var(--accent); }
     .progress-step.current .dot { box-shadow: 0 0 0 3px rgba(0,212,170,0.25); }
     .progress-step.done .label, .progress-step.current .label { color: var(--text); font-weight: 600; }
-    @media (max-width: 600px) {
-      .progress-step .label { font-size: 0.6rem; }
-    }
+    .hint { font-size: 0.8rem; color: var(--text-muted); line-height: 1.4; }
   </style>
 </head>
 <body>
   <nav class="nav">
     <div class="container nav-inner">
-      <a href="index.html" class="logo">
-        <span class="logo-mark">N</span>
-        <span class="logo-text">NexaPrint</span>
-      </a>
+      <a href="index.html" class="logo"><span class="logo-mark">N</span><span class="logo-text">NexaPrint</span></a>
       <div class="nav-links">
         <a href="index.html">Shop</a>
         <a href="index.html#custom">Custom</a>
@@ -89,17 +49,10 @@
       </div>
     </div>
   </nav>
-
   <main class="account-page">
     <div class="container">
       <div id="loggedOutView">
-        <div class="account-header">
-          <div>
-            <h1>Account</h1>
-            <p>Sign in to track orders and manage your prints.</p>
-            <p id="storageMode" style="font-size:0.8rem;color:var(--text-muted);margin-top:0.35rem;"></p>
-          </div>
-        </div>
+        <div class="account-header"><div><h1>Account</h1><p>Sign in to track orders and manage your prints.</p><p id="storageMode" style="font-size:0.8rem;color:var(--text-muted);margin-top:0.35rem;"></p></div></div>
         <div class="auth-card" style="max-width:420px;">
           <div class="auth-tabs">
             <button type="button" class="active" id="tabLogin">Log in</button>
@@ -107,71 +60,81 @@
           </div>
           <form id="authForm">
             <div class="form-group">
-              <label for="authUsername">Username</label>
-              <input type="text" id="authUsername" required placeholder="yourname" autocomplete="username" />
+              <label for="authUsername" id="authUserLabel">Username</label>
+              <input type="text" id="authUsername" required placeholder="username or email" autocomplete="username" />
             </div>
             <div class="form-group" id="emailGroup">
               <label for="authEmail">Email</label>
               <input type="email" id="authEmail" placeholder="you@email.com" autocomplete="email" />
+              <p id="emailHomeNote" class="hint" style="margin-top:0.4rem;display:none;">Prefer a <strong>home email</strong> (Gmail, Outlook, etc.) if you can — school emails sometimes block account emails.</p>
             </div>
-            <div class="form-group">
+            <div class="form-group" id="passwordGroup">
               <label for="authPassword">Password</label>
               <input type="password" id="authPassword" required placeholder="••••••••" autocomplete="current-password" />
             </div>
             <button type="submit" class="btn btn-primary btn-full" id="authSubmit">Log in</button>
+            <p id="forgotWrap" style="margin-top:0.75rem;text-align:center;">
+              <button type="button" id="forgotBtn" style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:0.85rem;text-decoration:underline;">Forgot password?</button>
+            </p>
             <p id="authError" style="color:#ff8a8a;font-size:0.85rem;margin-top:0.75rem;display:none;"></p>
+            <p id="authSuccess" style="color:var(--accent);font-size:0.85rem;margin-top:0.75rem;display:none;"></p>
           </form>
         </div>
       </div>
-
       <div id="loggedInView" style="display:none;">
         <div class="account-header">
-          <div>
-            <h1>Hey, <span id="displayUsername">user</span></h1>
-            <p>Track your current and past orders below.</p>
-          </div>
+          <div><h1>Hey, <span id="displayUsername">user</span></h1><p>Track your current and past orders below.</p></div>
           <button class="btn btn-outline" id="logoutBtn">Log out</button>
         </div>
-
-        <h2 class="section-title">Current orders</h2>
-        <div id="currentOrders"></div>
-
-        <h2 class="section-title">Previous orders</h2>
-        <div id="previousOrders"></div>
+        <h2 class="section-title">Current orders</h2><div id="currentOrders"></div>
+        <h2 class="section-title">Previous orders</h2><div id="previousOrders"></div>
       </div>
     </div>
   </main>
-
   <div class="toast" id="toast"></div>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-config.js"></script>
-  <script src="store.js"></script>
+  <script src="/firebase-config.js?v=20261208"></script>
+  <script src="/store.js?v=20261208c"></script>
   <script>
-    let mode = "login"; // login | register
-
+    let mode = "login";
     function showToast(msg) {
       const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
+      t.textContent = msg; t.classList.add("show");
       setTimeout(() => t.classList.remove("show"), 2200);
     }
-
     function setMode(m) {
       mode = m;
       document.getElementById("tabLogin").classList.toggle("active", m === "login");
       document.getElementById("tabRegister").classList.toggle("active", m === "register");
-      document.getElementById("emailGroup").style.display = m === "register" ? "block" : "none";
-      // Email required only for register; optional hint for login (username or email)
-      document.getElementById("authSubmit").textContent = m === "login" ? "Log in" : "Create account";
+      document.getElementById("emailGroup").style.display = (m === "register" || m === "reset") ? "block" : "none";
+      const pg = document.getElementById("passwordGroup");
+      if (pg) pg.style.display = m === "reset" ? "none" : "block";
+      const ug = document.getElementById("authUsername").closest(".form-group");
+      if (ug) ug.style.display = m === "reset" ? "none" : "block";
+      const fw = document.getElementById("forgotWrap");
+      if (fw) fw.style.display = m === "login" ? "block" : "none";
+      const note = document.getElementById("emailHomeNote");
+      if (note) note.style.display = m === "register" ? "block" : "none";
+      document.getElementById("authSubmit").textContent = m === "login" ? "Log in" : m === "register" ? "Create account" : "Send reset email";
       document.getElementById("authError").style.display = "none";
+      const succ = document.getElementById("authSuccess");
+      if (succ) succ.style.display = "none";
+      document.getElementById("authPassword").required = m !== "reset";
+      document.getElementById("authUsername").required = m !== "reset";
+      document.getElementById("authEmail").required = m === "register" || m === "reset";
       document.getElementById("authPassword").autocomplete = m === "login" ? "current-password" : "new-password";
+      const label = document.getElementById("authUserLabel");
+      if (label) label.textContent = m === "login" ? "Username or email" : "Username";
     }
-
     document.getElementById("tabLogin").onclick = () => setMode("login");
     document.getElementById("tabRegister").onclick = () => setMode("register");
-
+    document.getElementById("forgotBtn").onclick = () => {
+      setMode("reset");
+      document.getElementById("tabLogin").classList.remove("active");
+      document.getElementById("tabRegister").classList.remove("active");
+    };
     document.getElementById("authForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const username = document.getElementById("authUsername").value;
@@ -179,115 +142,65 @@
       const email = document.getElementById("authEmail").value;
       const err = document.getElementById("authError");
       const btn = document.getElementById("authSubmit");
-      err.style.display = "none";
-      btn.disabled = true;
-      btn.textContent = "Please wait...";
-
+      err.style.display = "none"; btn.disabled = true; btn.textContent = "Please wait...";
       try {
-        const result = mode === "login"
-          ? await npLogin(username, password)
-          : await npRegister(username, password, email);
-
-        if (!result.ok) {
-          err.textContent = result.error;
-          err.style.display = "block";
+        if (mode === "reset") {
+          const result = await npResetPassword(email);
+          if (!result.ok) { err.textContent = result.error; err.style.display = "block"; return; }
+          const ok = document.getElementById("authSuccess");
+          ok.textContent = "Check your email for a link to set a new password. (Also check spam.)";
+          ok.style.display = "block";
+          showToast("Reset email sent");
           return;
         }
+        const result = mode === "login" ? await npLogin(username, password) : await npRegister(username, password, email);
+        if (!result.ok) { err.textContent = result.error; err.style.display = "block"; return; }
         showToast(mode === "login" ? "Logged in" : "Account created");
         render();
       } finally {
         btn.disabled = false;
-        btn.textContent = mode === "login" ? "Log in" : "Create account";
+        btn.textContent = mode === "login" ? "Log in" : mode === "register" ? "Create account" : "Send reset email";
       }
     });
-
-    document.getElementById("logoutBtn").onclick = async () => {
-      await npLogout();
-      showToast("Logged out");
-      render();
-    };
-
+    document.getElementById("logoutBtn").onclick = async () => { await npLogout(); showToast("Logged out"); render(); };
     function orderCardHTML(order) {
       const meta = npStatusMeta(order.status);
       const date = new Date(order.createdAt).toLocaleString();
       const itemsText = order.type === "custom"
         ? (order.message || order.notes || "Custom quote request")
         : (order.items || []).map(i => {
-            const colors = i.secondaryName ? `${i.colorName} + ${i.secondaryName}` : (i.colorName || "");
-            return `• ${i.title}${colors ? " (" + colors + ")" : ""} × ${i.qty}`;
+            const colors = i.secondaryName ? i.colorName + " + " + i.secondaryName : (i.colorName || "");
+            return "• " + i.title + (colors ? " (" + colors + ")" : "") + " × " + i.qty;
           }).join("<br>") || "—";
-
       const canCancel = order.status === "ordered";
       const badgeClass = order.status === "cancelled" ? "cancelled" : order.status === "delivered" ? "delivered" : "";
-
-      return `
-        <div class="order-card" data-id="${order.id}">
-          <div style="display:flex;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;">
-            <h3>${order.id}</h3>
-            <span class="badge-status ${badgeClass}">${meta.label}</span>
-          </div>
-          <div class="order-meta">${order.type === "custom" ? "Custom quote" : "Shop order"} · ${date}${order.total ? " · $" + Number(order.total).toFixed(2) : ""}</div>
-          <div class="order-items">${itemsText}</div>
-          ${npProgressHTML(order.status)}
-          ${canCancel ? `<div class="order-actions"><button class="btn-danger cancel-btn" data-id="${order.id}">Cancel order</button></div>` : ""}
-        </div>
-      `;
+      return `<div class="order-card" data-id="${order.id}"><div style="display:flex;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;"><h3>${order.id}</h3><span class="badge-status ${badgeClass}">${meta.label}</span></div><div class="order-meta">${order.type === "custom" ? "Custom quote" : "Shop order"} · ${date}${order.total ? " · $" + Number(order.total).toFixed(2) : ""}</div><div class="order-items">${itemsText}</div>${npProgressHTML(order.status)}${canCancel ? `<div class="order-actions"><button class="btn-danger cancel-btn" data-id="${order.id}">Cancel order</button></div>` : ""}</div>`;
     }
-
     async function renderOrders() {
-      const user = npCurrentUser();
-      if (!user) return;
+      const user = npCurrentUser(); if (!user) return;
       const orders = await npGetOrdersForUser(user.username);
       const current = orders.filter(o => !["delivered", "cancelled"].includes(o.status));
       const previous = orders.filter(o => ["delivered", "cancelled"].includes(o.status));
-
-      const curEl = document.getElementById("currentOrders");
-      const prevEl = document.getElementById("previousOrders");
-
-      curEl.innerHTML = current.length
-        ? current.map(orderCardHTML).join("")
-        : `<div class="empty-orders">No active orders.</div>`;
-
-      prevEl.innerHTML = previous.length
-        ? previous.map(orderCardHTML).join("")
-        : `<div class="empty-orders">No previous orders yet.</div>`;
-
+      document.getElementById("currentOrders").innerHTML = current.length ? current.map(orderCardHTML).join("") : `<div class="empty-orders">No active orders.</div>`;
+      document.getElementById("previousOrders").innerHTML = previous.length ? previous.map(orderCardHTML).join("") : `<div class="empty-orders">No previous orders yet.</div>`;
       document.querySelectorAll(".cancel-btn").forEach(btn => {
         btn.addEventListener("click", async () => {
           if (!confirm("Cancel this order?")) return;
           const result = await npCancelOrder(btn.dataset.id, user.username);
-          if (!result.ok) {
-            showToast(result.error);
-            return;
-          }
-          showToast("Order cancelled");
-          renderOrders();
+          if (!result.ok) { showToast(result.error); return; }
+          showToast("Order cancelled"); renderOrders();
         });
       });
     }
-
     function render() {
       const modeEl = document.getElementById("storageMode");
-      if (modeEl) {
-        modeEl.textContent = npStorageMode() === "cloud"
-          ? "Cloud sync is on — orders work across devices."
-          : "Local mode — set up Firebase to sync across Chromebooks.";
-      }
-
+      if (modeEl) modeEl.textContent = npStorageMode() === "cloud" ? "Cloud sync is on — orders work across devices." : "Local mode — set up Firebase to sync across Chromebooks.";
       const user = npCurrentUser();
       const out = document.getElementById("loggedOutView");
       const inn = document.getElementById("loggedInView");
-      if (user) {
-        out.style.display = "none";
-        inn.style.display = "block";
-        document.getElementById("displayUsername").textContent = user.username;
-        renderOrders();
-      } else {
-        out.style.display = "block";
-        inn.style.display = "none";
-      }
+      if (user) { out.style.display = "none"; inn.style.display = "block"; document.getElementById("displayUsername").textContent = user.username; renderOrders(); }
+      else { out.style.display = "block"; inn.style.display = "none"; }
     }
-
     render();
   </script>
 </body>
