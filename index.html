@@ -11,12 +11,14 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Header -->
   <header class="header">
     <div class="container header-inner">
-      <a href="#" class="logo">
+      <a href="index.html" class="logo">
         <span class="logo-icon">◈</span>
-        <span class="logo-text">NexaPrint</span>
+        <span class="logo-stack">
+          <span class="logo-text">NexaPrint</span>
+          <span class="logo-by">by MWA Producers</span>
+        </span>
       </a>
       <nav class="nav" id="nav">
         <a href="#products">Shop</a>
@@ -42,15 +44,12 @@
     </div>
   </header>
 
-  <!-- Hero -->
   <section class="hero">
     <div class="container hero-inner">
       <div class="hero-content">
         <p class="hero-badge">Precision • Quality • Speed</p>
         <h1>Custom 3D Prints<br />Made for Real Use</h1>
-        <p class="hero-sub">
-          From functional brackets to detailed miniatures — we print what you need, exactly how you need it.
-        </p>
+        <p class="hero-sub">From functional brackets to detailed miniatures — we print what you need, exactly how you need it.</p>
         <div class="hero-ctas">
           <a href="#products" class="btn btn-primary">Shop Products</a>
           <a href="#custom" class="btn btn-outline">Request a Custom Print</a>
@@ -75,14 +74,12 @@
     </div>
   </section>
 
-  <!-- Products -->
   <section class="products" id="products">
     <div class="container">
       <div class="section-header">
         <h2>Shop Ready-to-Print</h2>
         <p>Popular designs, ready to ship. All prints use high-quality filament and are carefully post-processed.</p>
       </div>
-
       <div class="filters">
         <button class="filter-btn active" data-filter="all">All</button>
         <button class="filter-btn" data-filter="functional">Functional</button>
@@ -90,21 +87,15 @@
         <button class="filter-btn" data-filter="home">Home & Decor</button>
         <button class="filter-btn" data-filter="gadgets">Gadgets</button>
       </div>
-
-      <div class="product-grid" id="productGrid">
-        <!-- Products injected by JS -->
-      </div>
+      <div class="product-grid" id="productGrid"></div>
     </div>
   </section>
 
-  <!-- Custom Orders -->
   <section class="custom" id="custom">
     <div class="container custom-inner">
       <div class="custom-content">
         <h2>Need Something Custom?</h2>
-        <p>
-          Share a link to your STL, 3MF, or ZIP files, describe what you need, or send a sketch. We’ll quote you within 24 hours and print it to your exact specs.
-        </p>
+        <p>Share a link to your STL, 3MF, or ZIP files, describe what you need, or send a sketch. We’ll quote you within 24 hours and print it to your exact specs.</p>
         <ul class="custom-features">
           <li>Any filament: PLA, PETG, ABS, TPU, Nylon</li>
           <li>0.1–0.3 mm layer heights available</li>
@@ -139,7 +130,6 @@
     </div>
   </section>
 
-  <!-- About -->
   <section class="about" id="about">
     <div class="container">
       <div class="section-header">
@@ -147,31 +137,14 @@
         <p>We’re a small team obsessed with print quality and reliability.</p>
       </div>
       <div class="about-grid">
-        <div class="about-card">
-          <div class="about-icon">⚙️</div>
-          <h3>Precision First</h3>
-          <p>Calibrated machines, quality filament, and careful post-processing on every order.</p>
-        </div>
-        <div class="about-card">
-          <div class="about-icon">🚀</div>
-          <h3>Fast Turnaround</h3>
-          <p>Most orders ship within 48 hours. Rush options available when you need it yesterday.</p>
-        </div>
-        <div class="about-card">
-          <div class="about-icon">💬</div>
-          <h3>Direct Support</h3>
-          <p>Talk to the people who actually run the printers. No ticket queues.</p>
-        </div>
-        <div class="about-card">
-          <div class="about-icon">🔒</div>
-          <h3>Your Designs Stay Yours</h3>
-          <p>We never claim rights to your files. What you send stays private and yours alone.</p>
-        </div>
+        <div class="about-card"><div class="about-icon">⚙️</div><h3>Precision First</h3><p>Calibrated machines, quality filament, and careful post-processing on every order.</p></div>
+        <div class="about-card"><div class="about-icon">🚀</div><h3>Fast Turnaround</h3><p>Most orders ship within 48 hours. Rush options available when you need it yesterday.</p></div>
+        <div class="about-card"><div class="about-icon">💬</div><h3>Direct Support</h3><p>Talk to the people who actually run the printers. No ticket queues.</p></div>
+        <div class="about-card"><div class="about-icon">🔒</div><h3>Your Designs Stay Yours</h3><p>We never claim rights to your files. What you send stays private and yours alone.</p></div>
       </div>
     </div>
   </section>
 
-  <!-- Contact -->
   <section class="contact" id="contact">
     <div class="container contact-inner">
       <div>
@@ -184,31 +157,24 @@
       </div>
       <form class="contact-form" id="contactForm">
         <div class="form-row">
-          <div class="form-group">
-            <label for="c-name">Name</label>
-            <input type="text" id="c-name" required />
-          </div>
-          <div class="form-group">
-            <label for="c-email">Email</label>
-            <input type="email" id="c-email" required />
-          </div>
+          <div class="form-group"><label for="c-name">Name</label><input type="text" id="c-name" required /></div>
+          <div class="form-group"><label for="c-email">Email</label><input type="email" id="c-email" required /></div>
         </div>
-        <div class="form-group">
-          <label for="c-message">Message</label>
-          <textarea id="c-message" rows="5" required></textarea>
-        </div>
+        <div class="form-group"><label for="c-message">Message</label><textarea id="c-message" rows="5" required></textarea></div>
         <button type="submit" class="btn btn-primary">Send Message</button>
       </form>
     </div>
   </section>
 
-  <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <a href="#" class="logo">
+        <a href="index.html" class="logo">
           <span class="logo-icon">◈</span>
-          <span class="logo-text">NexaPrint</span>
+          <span class="logo-stack">
+            <span class="logo-text">NexaPrint</span>
+            <span class="logo-by">by MWA Producers</span>
+          </span>
         </a>
         <p>Custom 3D printing done right.</p>
       </div>
@@ -223,7 +189,6 @@
     </div>
   </footer>
 
-  <!-- Product Modal (Color Picker) -->
   <div class="modal-overlay" id="modalOverlay"></div>
   <div class="product-modal" id="productModal">
     <button class="modal-close" id="modalClose" aria-label="Close">×</button>
@@ -236,52 +201,32 @@
       <h2 id="modalTitle">Product Title</h2>
       <p id="modalDesc" class="modal-desc">Product description goes here.</p>
       <div class="modal-price" id="modalPrice">$0.00</div>
-
       <div class="color-section">
-        <div class="color-header">
-          <span>Primary Color</span>
-          <strong id="selectedColorLabel">Black</strong>
-        </div>
-        <div class="color-options" id="colorOptions">
-          <!-- Color swatches injected by JS -->
-        </div>
+        <div class="color-header"><span>Primary Color</span><strong id="selectedColorLabel">Black</strong></div>
+        <div class="color-options" id="colorOptions"></div>
       </div>
-
       <div class="color-section" id="secondaryColorSection" style="display:none;">
-        <div class="color-header">
-          <span>Secondary Color</span>
-          <strong id="selectedSecondaryLabel">None</strong>
-        </div>
-        <div class="color-options" id="secondaryColorOptions">
-          <!-- Secondary swatches injected by JS -->
-        </div>
+        <div class="color-header"><span>Secondary Color</span><strong id="selectedSecondaryLabel">None</strong></div>
+        <div class="color-options" id="secondaryColorOptions"></div>
       </div>
-
       <button class="btn btn-primary btn-full" id="modalAddBtn">Add to Cart</button>
     </div>
   </div>
 
-  <!-- Cart Drawer -->
   <div class="cart-overlay" id="cartOverlay"></div>
   <aside class="cart-drawer" id="cartDrawer">
     <div class="cart-header">
       <h3>Your Cart</h3>
       <button class="close-cart" id="closeCart" aria-label="Close cart">×</button>
     </div>
-    <div class="cart-items" id="cartItems">
-      <!-- Cart items injected here -->
-    </div>
+    <div class="cart-items" id="cartItems"></div>
     <div class="cart-footer">
-      <div class="cart-total">
-        <span>Total</span>
-        <strong id="cartTotal">$0.00</strong>
-      </div>
+      <div class="cart-total"><span>Total</span><strong id="cartTotal">$0.00</strong></div>
       <button class="btn btn-primary btn-full" id="checkoutBtn">Place Order</button>
       <p class="cart-note">Order details will be emailed to us. We’ll confirm and arrange payment/shipping.</p>
     </div>
   </aside>
 
-  <!-- Hidden form used to email the order via Web3Forms -->
   <form id="orderForm" action="https://api.web3forms.com/submit" method="POST" style="display:none;">
     <input type="hidden" name="access_key" value="cdf3cecf-fa99-4d0a-b716-c5fac7258b18">
     <input type="hidden" name="subject" value="New NexaPrint Order">
@@ -291,32 +236,20 @@
     <input type="text" name="total" id="orderTotal">
   </form>
 
-
-  <!-- Checkout Form Modal -->
   <div class="modal-overlay" id="checkoutOverlay"></div>
   <div class="checkout-modal" id="checkoutModal">
     <button class="modal-close" id="checkoutClose" aria-label="Close">×</button>
     <h2>Checkout</h2>
     <p class="checkout-sub">Enter your name to place the order. We'll email you to arrange payment and shipping.</p>
     <form id="checkoutForm">
-      <div class="form-group">
-        <label for="checkoutFirst">First name</label>
-        <input type="text" id="checkoutFirst" required placeholder="First name" autocomplete="given-name" />
-      </div>
-      <div class="form-group">
-        <label for="checkoutLast">Last name</label>
-        <input type="text" id="checkoutLast" required placeholder="Last name" autocomplete="family-name" />
-      </div>
-      <div class="form-group">
-        <label for="checkoutNote">Order notes (optional)</label>
-        <textarea id="checkoutNote" rows="3" placeholder="Color preferences, deadline, shipping notes..."></textarea>
-      </div>
+      <div class="form-group"><label for="checkoutFirst">First name</label><input type="text" id="checkoutFirst" required placeholder="First name" autocomplete="given-name" /></div>
+      <div class="form-group"><label for="checkoutLast">Last name</label><input type="text" id="checkoutLast" required placeholder="Last name" autocomplete="family-name" /></div>
+      <div class="form-group"><label for="checkoutNote">Order notes (optional)</label><textarea id="checkoutNote" rows="3" placeholder="Color preferences, deadline, shipping notes..."></textarea></div>
       <div class="checkout-summary" id="checkoutSummary"></div>
       <button type="submit" class="btn btn-primary btn-full" id="checkoutSubmit">Place Order</button>
     </form>
   </div>
 
-  <!-- Success / Order Received Modal -->
   <div class="modal-overlay" id="successOverlay"></div>
   <div class="success-modal" id="successModal">
     <div class="success-icon">✓</div>
@@ -325,7 +258,6 @@
     <button class="btn btn-primary" id="successClose">Continue shopping</button>
   </div>
 
-  <!-- Toast -->
   <div class="toast" id="toast"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -336,4 +268,3 @@
   <script src="script.js"></script>
 </body>
 </html>
-
