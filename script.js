@@ -6,6 +6,8 @@ let currentFilter = "all";
 let selectedProduct = null;
 let selectedColor = null;
 let selectedSecondary = null;
+let quotePrimaryColor = null;
+let quoteSecondaryColor = null;
 
 /* ===== DOM ===== */
 const productGrid = document.getElementById("productGrid");
@@ -22,7 +24,6 @@ const menuBtn = document.getElementById("menuBtn");
 const nav = document.getElementById("nav");
 const filterBtns = document.querySelectorAll(".filter-btn");
 
-/* Modal elements */
 const productModal = document.getElementById("productModal");
 const modalOverlay = document.getElementById("modalOverlay");
 const modalClose = document.getElementById("modalClose");
@@ -35,665 +36,371 @@ const colorOptions = document.getElementById("colorOptions");
 const modalAddBtn = document.getElementById("modalAddBtn");
 const selectedColorLabel = document.getElementById("selectedColorLabel");
 
-/* ===== Load products.json ===== */
 async function loadProducts() {
   try {
     const res = await fetch("products.json?t=" + Date.now());
     if (!res.ok) throw new Error("Could not load products.json");
     const data = await res.json();
-
     filamentColors = data.colors || [];
     products = data.products || [];
-
     renderProducts();
     updateCartUI();
+    renderQuoteColorPickers();
   } catch (err) {
     console.error(err);
-    productGrid.innerHTML = `
-      <p style="grid-column:1/-1;text-align:center;color:#ff6b6b;padding:2rem;">
-        Could not load products.json<br>
-        <small style="color:#8b9bb4">Make sure the file is in the same folder as index.html</small>
-      </p>`;
+    if (productGrid) {
+      productGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#ff6b6b;padding:2rem;">Could not load products.json<br><small style="color:#8b9bb4">Make sure the file is in the same folder as index.html</small></p>`;
+    }
+    renderQuoteColorPickers();
   }
 }
 
-/* ===== Helpers ===== */
-function getColor(id) {
-  return filamentColors.find(c => c.id === id) || { id: "black", name: "Black", hex: "#1a1a1a" };
-}
-
-function getProductImages(product) {
-  if (product.images && product.images.length) return product.images;
-  if (product.image && product.image.trim()) return [product.image];
-  return [];
-}
-
-
-function productImageHTML(product) {
-  const imgs = getProductImages(product);
-  if (imgs.length) {
-    return `<img src="${imgs[0]}" alt="${product.title}" class="product-photo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-            <span class="product-emoji-fallback" style="display:none">${product.emoji || "📦"}</span>`;
-  }
-  return `<span class="product-emoji">${product.emoji || "📦"}</span>`;
-}
-
-/* ===== Render Products ===== */
 function renderProducts() {
-  const filtered = currentFilter === "all"
-    ? products
-    : products.filter(p => p.category === currentFilter);
-
-  if (filtered.length === 0) {
+  if (!productGrid) return;
+  const list = currentFilter === "all" ? products : products.filter(p => p.category === currentFilter);
+  if (!list.length) {
     productGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#8b9bb4;padding:2rem;">No products in this category yet.</p>`;
     return;
   }
-
-  productGrid.innerHTML = filtered.map(p => `
-    <article class="product-card" data-id="${p.id}">
-      <div class="product-image" data-id="${p.id}">
-        ${productImageHTML(p)}
-        ${p.badge ? `<span class="product-badge">${p.badge}</span>` : ""}
-      </div>
+  productGrid.innerHTML = list.map(p => {
+    const img = (p.images && p.images[0]) || p.image || "";
+    const media = img
+      ? `<img class="product-photo" src="${img}" alt="${p.title}">`
+      : `<span class="product-emoji">${p.emoji || "📦"}</span>`;
+    return `<div class="product-card" data-id="${p.id}">
+      <div class="product-image">${p.badge ? `<span class="product-badge">${p.badge}</span>` : ""}${media}</div>
       <div class="product-body">
-        <p class="product-category">${p.categoryLabel || p.category}</p>
-        <h3 class="product-title">${p.title}</h3>
-        <p class="product-desc">${p.description || ""}</p>
+        <div class="product-category">${p.categoryLabel || p.category || ""}</div>
+        <div class="product-title">${p.title}</div>
+        <div class="product-desc">${p.description || ""}</div>
         <div class="product-colors-preview">
           ${(p.colors || []).slice(0, 6).map(cid => {
-            const c = getColor(cid);
-            return `<span class="color-dot" style="background:${c.hex}" title="${c.name}"></span>`;
+            const c = filamentColors.find(x => x.id === cid) || { hex: "#888" };
+            return `<span class="color-dot" style="background:${c.hex}"></span>`;
           }).join("")}
-          ${(p.colors || []).length > 6 ? `<span class="color-more">+${p.colors.length - 6}</span>` : ""}
         </div>
         <div class="product-footer">
           <span class="product-price">$${Number(p.price).toFixed(2)}</span>
-          <button class="add-btn" data-id="${p.id}">Customize</button>
+          <button class="add-btn" data-id="${p.id}">Choose</button>
         </div>
       </div>
-    </article>
-  `).join("");
-
-  document.querySelectorAll(".product-card").forEach(card => {
-    card.addEventListener("click", () => openProductModal(+card.dataset.id));
-  });
-}
-
-/* ===== Product Modal ===== */
-function openProductModal(id) {
-  const product = products.find(p => p.id === id);
-  if (!product) return;
-
-  selectedProduct = product;
-  // Pick first in-stock color
-  selectedColor = null;
-  for (const cid of (product.colors || [])) {
-    const c = getColor(cid);
-    if (!c.outOfStock) { selectedColor = cid; break; }
-  }
-  if (!selectedColor) selectedColor = (product.colors && product.colors[0]) || "black";
-
-  const imageEl = document.getElementById("modalImage");
-  const emojiEl = document.getElementById("modalEmoji");
-  const thumbsEl = document.getElementById("modalThumbs");
-  const imgs = getProductImages(product);
-
-  if (imgs.length) {
-    imageEl.src = imgs[0];
-    imageEl.style.display = "block";
-    emojiEl.style.display = "none";
-    imageEl.onerror = () => {
-      imageEl.style.display = "none";
-      emojiEl.style.display = "block";
-      emojiEl.textContent = product.emoji || "📦";
-    };
-
-    if (thumbsEl) {
-      if (imgs.length > 1) {
-        thumbsEl.style.display = "flex";
-        thumbsEl.innerHTML = imgs.map((src, i) =>
-          `<button type="button" class="modal-thumb ${i === 0 ? "active" : ""}" data-src="${src}">
-             <img src="${src}" alt="">
-           </button>`
-        ).join("");
-        thumbsEl.querySelectorAll(".modal-thumb").forEach(btn => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            imageEl.src = btn.dataset.src;
-            thumbsEl.querySelectorAll(".modal-thumb").forEach(b => b.classList.remove("active"));
-            btn.classList.add("active");
-          });
-        });
-      } else {
-        thumbsEl.style.display = "none";
-        thumbsEl.innerHTML = "";
-      }
-    }
-  } else {
-    imageEl.style.display = "none";
-    emojiEl.style.display = "block";
-    emojiEl.textContent = product.emoji || "📦";
-    if (thumbsEl) {
-      thumbsEl.style.display = "none";
-      thumbsEl.innerHTML = "";
-    }
-  }
-
-  modalTitle.textContent = product.title;
-  modalDesc.textContent = product.description || "";
-  modalPrice.textContent = `$${Number(product.price).toFixed(2)}`;
-
-  colorOptions.innerHTML = (product.colors || []).map(cid => {
-    const c = getColor(cid);
-    const isActive = cid === selectedColor ? "active" : "";
-    const oos = c.outOfStock ? "oos" : "";
-    const title = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
-    return `
-      <button class="color-swatch ${isActive} ${oos}"
-              data-color="${cid}"
-              data-oos="${c.outOfStock ? "1" : "0"}"
-              style="--swatch-color: ${c.hex}"
-              title="${title}"
-              aria-label="${title}"
-              ${c.outOfStock ? "disabled" : ""}>
-      </button>
-    `;
+    </div>`;
   }).join("");
-
-  updateSelectedColorLabel();
-
-  colorOptions.querySelectorAll(".color-swatch").forEach(btn => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (btn.dataset.oos === "1") {
-        showToast("That color is out of stock");
-        return;
-      }
-      selectedColor = btn.dataset.color;
-      colorOptions.querySelectorAll(".color-swatch").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      updateSelectedColorLabel();
-    });
+  productGrid.querySelectorAll(".add-btn").forEach(btn => {
+    btn.addEventListener("click", () => openProductModal(Number(btn.dataset.id) || btn.dataset.id));
   });
-
-  // Secondary colors
-  const secSection = document.getElementById("secondaryColorSection");
-  const secOptions = document.getElementById("secondaryColorOptions");
-  const secLabel = document.getElementById("selectedSecondaryLabel");
-  const secList = product.secondaryColors || [];
-
-  if (secList.length && secSection && secOptions) {
-    secSection.style.display = "block";
-    selectedSecondary = null;
-    for (const cid of secList) {
-      const c = getColor(cid);
-      if (!c.outOfStock) { selectedSecondary = cid; break; }
-    }
-    if (!selectedSecondary) selectedSecondary = secList[0];
-
-    secOptions.innerHTML = secList.map(cid => {
-      const c = getColor(cid);
-      const isActive = cid === selectedSecondary ? "active" : "";
-      const oos = c.outOfStock ? "oos" : "";
-      const title = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
-      return `
-        <button class="color-swatch ${isActive} ${oos}"
-                data-color="${cid}"
-                data-oos="${c.outOfStock ? "1" : "0"}"
-                style="--swatch-color: ${c.hex}"
-                title="${title}"
-                ${c.outOfStock ? "disabled" : ""}>
-        </button>`;
-    }).join("");
-
-    const sc = getColor(selectedSecondary);
-    if (secLabel) secLabel.textContent = sc.outOfStock ? `${sc.name} (Out of Stock)` : sc.name;
-
-    secOptions.querySelectorAll(".color-swatch").forEach(btn => {
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (btn.dataset.oos === "1") {
-          showToast("That color is out of stock");
-          return;
-        }
-        selectedSecondary = btn.dataset.color;
-        secOptions.querySelectorAll(".color-swatch").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        const c = getColor(selectedSecondary);
-        if (secLabel) secLabel.textContent = c.name;
-      });
-    });
-  } else {
-    selectedSecondary = null;
-    if (secSection) secSection.style.display = "none";
-    if (secOptions) secOptions.innerHTML = "";
-  }
-
-  productModal.classList.add("open");
-  modalOverlay.classList.add("open");
-  document.body.style.overflow = "hidden";
 }
 
-function closeProductModal() {
-  productModal.classList.remove("open");
-  modalOverlay.classList.remove("open");
-  document.body.style.overflow = "";
-  selectedProduct = null;
-  selectedColor = null;
+function openProductModal(id) {
+  selectedProduct = products.find(p => String(p.id) === String(id));
+  if (!selectedProduct) return;
+  const imgs = selectedProduct.images && selectedProduct.images.length ? selectedProduct.images : (selectedProduct.image ? [selectedProduct.image] : []);
+  if (imgs.length) {
+    modalImage.style.display = "block"; modalImage.src = imgs[0]; modalEmoji.style.display = "none";
+  } else {
+    modalImage.style.display = "none"; modalEmoji.style.display = "block"; modalEmoji.textContent = selectedProduct.emoji || "📦";
+  }
+  modalTitle.textContent = selectedProduct.title;
+  modalDesc.textContent = selectedProduct.description || "";
+  modalPrice.textContent = "$" + Number(selectedProduct.price).toFixed(2);
+  const available = (selectedProduct.colors || []).map(cid => filamentColors.find(c => c.id === cid)).filter(Boolean);
+  const first = available.find(c => !c.outOfStock) || available[0];
+  selectedColor = first ? first.id : null;
   selectedSecondary = null;
+  renderModalColors();
+  const sec = document.getElementById("secondaryColorSection");
+  if (sec) sec.style.display = (selectedProduct.secondaryColors && selectedProduct.secondaryColors.length) ? "block" : "none";
+  productModal.classList.add("open"); modalOverlay.classList.add("open");
 }
 
-function updateSelectedColorLabel() {
-  if (!selectedColor) return;
-  const c = getColor(selectedColor);
-  selectedColorLabel.textContent = c.outOfStock ? `${c.name} (Out of Stock)` : c.name;
-  const light = ["#f5f5f5", "#e6a817", "#f5d000", "#d8eef5"];
-  selectedColorLabel.style.color = light.includes(c.hex) ? "#ccc" : c.hex;
-}
-
-/* ===== Cart Functions ===== */
-function saveCart() {
-  localStorage.setItem("nexaprint-cart", JSON.stringify(cart));
-  updateCartUI();
-}
-
-function addToCartWithColor() {
-  if (!selectedProduct || !selectedColor) return;
-
-  const color = getColor(selectedColor);
-  if (color.outOfStock) {
-    showToast("That color is out of stock");
-    return;
-  }
-
-  let secondaryName = null;
-  let secondaryHex = null;
-  let secondaryId = null;
-  if (selectedSecondary) {
-    const sc = getColor(selectedSecondary);
-    if (sc.outOfStock) {
-      showToast("Secondary color is out of stock");
-      return;
-    }
-    secondaryId = selectedSecondary;
-    secondaryName = sc.name;
-    secondaryHex = sc.hex;
-  }
-
-  const cartKey = secondaryId
-    ? `${selectedProduct.id}-${selectedColor}-${secondaryId}`
-    : `${selectedProduct.id}-${selectedColor}`;
-
-  const existing = cart.find(item => item.cartKey === cartKey);
-  if (existing) {
-    existing.qty += 1;
-  } else {
-    cart.push({
-      cartKey,
-      id: selectedProduct.id,
-      title: selectedProduct.title,
-      price: Number(selectedProduct.price),
-      emoji: selectedProduct.emoji || "📦",
-      image: (getProductImages(selectedProduct)[0] || ""),
-      images: getProductImages(selectedProduct),
-      colorId: selectedColor,
-      colorName: color.name,
-      colorHex: color.hex,
-      secondaryId,
-      secondaryName,
-      secondaryHex,
-      qty: 1
+function renderModalColors() {
+  if (!colorOptions || !selectedProduct) return;
+  const ids = selectedProduct.colors || [];
+  colorOptions.innerHTML = ids.map(cid => {
+    const c = filamentColors.find(x => x.id === cid);
+    if (!c) return "";
+    const oos = !!c.outOfStock;
+    return `<button type="button" class="color-swatch ${selectedColor === c.id ? "active" : ""} ${oos ? "oos" : ""}" style="background:${c.hex}" data-id="${c.id}" ${oos ? "disabled" : ""}></button>`;
+  }).join("");
+  colorOptions.querySelectorAll(".color-swatch:not(.oos)").forEach(btn => {
+    btn.onclick = () => { selectedColor = btn.dataset.id; renderModalColors(); };
+  });
+  const lab = filamentColors.find(c => c.id === selectedColor);
+  if (selectedColorLabel) selectedColorLabel.textContent = lab ? lab.name : "—";
+  const secBox = document.getElementById("secondaryColorOptions");
+  const secLab = document.getElementById("selectedSecondaryLabel");
+  if (secBox && selectedProduct.secondaryColors) {
+    secBox.innerHTML = selectedProduct.secondaryColors.map(cid => {
+      const c = filamentColors.find(x => x.id === cid);
+      if (!c) return "";
+      const oos = !!c.outOfStock;
+      return `<button type="button" class="color-swatch ${selectedSecondary === c.id ? "active" : ""} ${oos ? "oos" : ""}" style="background:${c.hex}" data-id="${c.id}" ${oos ? "disabled" : ""}></button>`;
+    }).join("");
+    secBox.querySelectorAll(".color-swatch:not(.oos)").forEach(btn => {
+      btn.onclick = () => { selectedSecondary = selectedSecondary === btn.dataset.id ? null : btn.dataset.id; renderModalColors(); };
     });
-  }
-
-  saveCart();
-  const colorText = secondaryName ? `${color.name} + ${secondaryName}` : color.name;
-  showToast(`${selectedProduct.title} (${colorText}) added to cart`);
-  closeProductModal();
-}
-
-function removeFromCart(cartKey) {
-  cart = cart.filter(item => item.cartKey !== cartKey);
-  saveCart();
-}
-
-function changeQty(cartKey, delta) {
-  const item = cart.find(i => i.cartKey === cartKey);
-  if (!item) return;
-  item.qty += delta;
-  if (item.qty <= 0) {
-    removeFromCart(cartKey);
-  } else {
-    saveCart();
+    const s = filamentColors.find(c => c.id === selectedSecondary);
+    if (secLab) secLab.textContent = s ? s.name : "None";
   }
 }
+
+function closeModal() {
+  productModal.classList.remove("open"); modalOverlay.classList.remove("open");
+}
+if (modalClose) modalClose.onclick = closeModal;
+if (modalOverlay) modalOverlay.onclick = closeModal;
+
+if (modalAddBtn) modalAddBtn.onclick = () => {
+  if (!selectedProduct || !selectedColor) return;
+  const color = filamentColors.find(c => c.id === selectedColor);
+  if (!color || color.outOfStock) { showToast("That color is out of stock"); return; }
+  let secondaryName = null, secondaryHex = null;
+  if (selectedSecondary) {
+    const s = filamentColors.find(c => c.id === selectedSecondary);
+    if (s && !s.outOfStock) { secondaryName = s.name; secondaryHex = s.hex; }
+  }
+  cart.push({
+    id: selectedProduct.id, title: selectedProduct.title, price: selectedProduct.price,
+    emoji: selectedProduct.emoji, image: (selectedProduct.images && selectedProduct.images[0]) || selectedProduct.image || "",
+    colorId: selectedColor, colorName: color.name, colorHex: color.hex,
+    secondaryName, secondaryHex, qty: 1
+  });
+  localStorage.setItem("nexaprint-cart", JSON.stringify(cart));
+  updateCartUI(); closeModal();
+  showToast(`${selectedProduct.title} (${secondaryName ? color.name + " + " + secondaryName : color.name}) added to cart`);
+};
 
 function updateCartUI() {
-  const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
-  cartCount.textContent = totalItems;
-
-  if (cart.length === 0) {
-    cartItems.innerHTML = `<p class="cart-empty">Your cart is empty</p>`;
-  } else {
-    cartItems.innerHTML = cart.map(item => `
-      <div class="cart-item">
-        <div class="cart-item-img">
-          ${item.image ? `<img src="${item.image}" alt="" onerror="this.parentElement.textContent='${item.emoji}'">` : item.emoji}
+  const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  if (cartCount) cartCount.textContent = totalQty;
+  if (cartTotal) cartTotal.textContent = "$" + total.toFixed(2);
+  if (!cartItems) return;
+  if (!cart.length) { cartItems.innerHTML = `<div class="cart-empty">Your cart is empty</div>`; return; }
+  cartItems.innerHTML = cart.map((item, idx) => `
+    <div class="cart-item">
+      <div class="cart-item-img">${item.image ? `<img src="${item.image}" alt="">` : (item.emoji || "📦")}</div>
+      <div class="cart-item-info">
+        <div class="cart-item-title">${item.title}</div>
+        <div class="cart-item-meta">
+          <span class="cart-color-dot" style="background:${item.colorHex}"></span>
+          ${item.secondaryHex ? `<span class="cart-color-dot" style="background:${item.secondaryHex}"></span>` : ""}
+          ${item.secondaryName ? item.colorName + " + " + item.secondaryName : item.colorName} · $${Number(item.price).toFixed(2)}
         </div>
-        <div class="cart-item-info">
-          <div class="cart-item-title">${item.title}</div>
-          <div class="cart-item-meta">
-            <span class="cart-color-dot" style="background:${item.colorHex}"></span>
-            ${item.secondaryHex ? `<span class="cart-color-dot" style="background:${item.secondaryHex}"></span>` : ""}
-            ${item.secondaryName ? `${item.colorName} + ${item.secondaryName}` : item.colorName} · $${Number(item.price).toFixed(2)}
-          </div>
-          <div class="cart-item-actions">
-            <button class="qty-btn" data-action="dec" data-key="${item.cartKey}">−</button>
-            <span>${item.qty}</span>
-            <button class="qty-btn" data-action="inc" data-key="${item.cartKey}">+</button>
-            <button class="remove-btn" data-key="${item.cartKey}">Remove</button>
-          </div>
+        <div class="cart-item-actions">
+          <button class="qty-btn" data-act="-" data-i="${idx}">−</button>
+          <span>${item.qty}</span>
+          <button class="qty-btn" data-act="+" data-i="${idx}">+</button>
+          <button class="remove-btn" data-i="${idx}">Remove</button>
         </div>
       </div>
-    `).join("");
-
-    cartItems.querySelectorAll(".qty-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        changeQty(btn.dataset.key, btn.dataset.action === "inc" ? 1 : -1);
-      });
-    });
-    cartItems.querySelectorAll(".remove-btn").forEach(btn => {
-      btn.addEventListener("click", () => removeFromCart(btn.dataset.key));
-    });
-  }
-
-  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-  cartTotal.textContent = `$${total.toFixed(2)}`;
+    </div>`).join("");
+  cartItems.querySelectorAll(".qty-btn").forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.i); if (b.dataset.act === "+") cart[i].qty++; else cart[i].qty = Math.max(1, cart[i].qty - 1);
+    localStorage.setItem("nexaprint-cart", JSON.stringify(cart)); updateCartUI();
+  });
+  cartItems.querySelectorAll(".remove-btn").forEach(b => b.onclick = () => {
+    cart.splice(Number(b.dataset.i), 1); localStorage.setItem("nexaprint-cart", JSON.stringify(cart)); updateCartUI();
+  });
 }
 
-/* ===== Cart Open/Close ===== */
-function openCart() {
-  cartDrawer.classList.add("open");
-  cartOverlay.classList.add("open");
-  document.body.style.overflow = "hidden";
-}
+function openCart() { cartDrawer.classList.add("open"); cartOverlay.classList.add("open"); }
+function closeCartDrawer() { cartDrawer.classList.remove("open"); cartOverlay.classList.remove("open"); }
+if (cartBtn) cartBtn.onclick = openCart;
+if (closeCart) closeCart.onclick = closeCartDrawer;
+if (cartOverlay) cartOverlay.onclick = closeCartDrawer;
+if (menuBtn && nav) menuBtn.onclick = () => nav.classList.toggle("open");
+filterBtns.forEach(btn => btn.onclick = () => {
+  filterBtns.forEach(b => b.classList.remove("active")); btn.classList.add("active");
+  currentFilter = btn.dataset.filter; renderProducts();
+});
 
-function closeCartDrawer() {
-  cartDrawer.classList.remove("open");
-  cartOverlay.classList.remove("open");
-  document.body.style.overflow = "";
-}
-
-/* ===== Toast ===== */
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("show");
+function showToast(msg) {
+  if (!toast) return; toast.textContent = msg; toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 2200);
 }
 
-/* ===== Forms (demo) ===== */
-document.getElementById("quoteForm").addEventListener("submit", async e => {
-  e.preventDefault();
+function openSuccessModal(title, message) {
+  const t = document.getElementById("successTitle");
+  const m = document.getElementById("successMessage");
+  if (t) t.textContent = title; if (m) m.textContent = message;
+  document.getElementById("successModal")?.classList.add("open");
+  document.getElementById("successOverlay")?.classList.add("open");
+}
+document.getElementById("successClose")?.addEventListener("click", () => {
+  document.getElementById("successModal")?.classList.remove("open");
+  document.getElementById("successOverlay")?.classList.remove("open");
+});
 
+function renderQuoteColorPickers() {
+  const primaryBox = document.getElementById("quoteColorOptions");
+  const secondaryBox = document.getElementById("quoteSecondaryOptions");
+  const primaryLabel = document.getElementById("quoteColorLabel");
+  const secondaryLabel = document.getElementById("quoteSecondaryLabel");
+  if (!primaryBox || !secondaryBox) return;
+  const colors = filamentColors.length ? filamentColors : [
+    { id: "yellow", name: "Yellow", hex: "#f5d000" },
+    { id: "red", name: "Red", hex: "#e63939", outOfStock: true },
+    { id: "green", name: "Green", hex: "#2f9e44" },
+    { id: "clear", name: "Clear", hex: "#d8eef5" },
+    { id: "gold", name: "Gold", hex: "#e6a817" },
+    { id: "blue", name: "Blue", hex: "#2b6cb0" },
+    { id: "black", name: "Black", hex: "#1a1a1a" },
+    { id: "orange", name: "Orange", hex: "#f76707" },
+    { id: "white", name: "White", hex: "#f5f5f5" }
+  ];
+  if (!quotePrimaryColor) {
+    const first = colors.find(c => !c.outOfStock) || colors[0];
+    if (first) quotePrimaryColor = first.id;
+  }
+  function paint(box, selectedId, isSecondary) {
+    box.innerHTML = colors.map(c => {
+      const oos = !!c.outOfStock;
+      const active = selectedId === c.id;
+      return `<button type="button" class="color-swatch ${active ? "active" : ""} ${oos ? "oos" : ""}" style="--swatch-color:${c.hex};background:${c.hex}" data-id="${c.id}" title="${c.name}${oos ? " (Out of stock)" : ""}" ${oos ? "disabled" : ""}></button>`;
+    }).join("");
+    box.querySelectorAll(".color-swatch:not(.oos)").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (isSecondary) quoteSecondaryColor = quoteSecondaryColor === btn.dataset.id ? null : btn.dataset.id;
+        else quotePrimaryColor = btn.dataset.id;
+        renderQuoteColorPickers();
+      });
+    });
+  }
+  paint(primaryBox, quotePrimaryColor, false);
+  paint(secondaryBox, quoteSecondaryColor, true);
+  const p = colors.find(c => c.id === quotePrimaryColor);
+  const s = colors.find(c => c.id === quoteSecondaryColor);
+  if (primaryLabel) primaryLabel.textContent = p ? p.name : "None selected";
+  if (secondaryLabel) secondaryLabel.textContent = s ? s.name : "None";
+}
+
+document.getElementById("quoteForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
   const form = e.target;
   const name = form.querySelector("#name")?.value?.trim() || "";
   const email = form.querySelector("#email")?.value?.trim() || "";
   const description = form.querySelector("#description")?.value?.trim() || "";
   const fileLinks = form.querySelector("#fileLinks")?.value?.trim() || "";
-
-  if (!name || !email || !description) {
-    showToast("Please fill in name, email, and description");
-    return;
-  }
-
+  if (!name || !email || !description) { showToast("Please fill in name, email, and description"); return; }
   const submitBtn = form.querySelector('button[type="submit"]');
-  if (submitBtn) {
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Sending...";
-  }
-
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Sending..."; }
   const session = (typeof npCurrentUser === "function" && npCurrentUser()) || null;
   const username = session ? session.username : "guest";
-
-  const message =
-    `Custom quote request\n\n` +
-    `Username: ${username}\n` +
-    `Name: ${name}\n` +
-    `Email: ${email}\n\n` +
-    `Description:\n${description}\n\n` +
-    `File links:\n${fileLinks || "No links provided"}`;
-
+  const colorsList = filamentColors.length ? filamentColors : [];
+  const primary = colorsList.find(c => c.id === quotePrimaryColor);
+  const secondary = colorsList.find(c => c.id === quoteSecondaryColor);
+  const colorLine = primary ? (secondary ? primary.name + " + " + secondary.name : primary.name) : "Not specified";
+  const message = `Custom quote request\n\nUsername: ${username}\nName: ${name}\nEmail: ${email}\nColors: ${colorLine}\n\nDescription:\n${description}\n\nFile links:\n${fileLinks || "No links provided"}`;
   try {
     let savedOrder = null;
     if (typeof npCreateOrder === "function") {
       savedOrder = await npCreateOrder({
-        username,
-        customerName: name,
-        email,
-        type: "custom",
-        items: [],
-        total: 0,
+        username, customerName: name, email, type: "custom", items: [], total: 0,
         notes: fileLinks || "",
-        message: description
+        message: description + (colorLine !== "Not specified" ? "\nColors: " + colorLine : "")
       });
     }
-
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
         subject: `NexaPrint Custom Quote - ${username} - ${name}`,
-        from_name: "NexaPrint Shop",
-        name,
-        email,
-        username,
-        order_id: savedOrder ? savedOrder.id : "",
-        message,
+        from_name: "NexaPrint Shop", name, email, username,
+        order_id: savedOrder ? savedOrder.id : "", message, colors: colorLine,
         file_links: fileLinks || "none"
       })
     });
-
     const data = await res.json();
     if (data.success) {
-      form.reset();
-      openSuccessModal(
-        "Quote request received!",
-        "Thanks! We've received your custom print request and will reply within 24 hours with a quote."
-      );
-    } else {
-      showToast("Could not send. Please try again or email us.");
-      console.error(data);
-    }
+      form.reset(); quotePrimaryColor = null; quoteSecondaryColor = null; renderQuoteColorPickers();
+      openSuccessModal("Quote request received!", "Thanks! We've received your custom print request and will reply within 24 hours with a quote.");
+    } else { showToast("Could not send. Please try again or email us."); console.error(data); }
   } catch (err) {
-    console.error(err);
-    showToast("Could not send. Please try again or email us.");
+    console.error(err); showToast("Could not send. Please try again or email us.");
   } finally {
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Request Quote";
-    }
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Request Quote"; }
   }
 });
 
-document.getElementById("contactForm").addEventListener("submit", e => {
-  e.preventDefault();
-  showToast("Message sent. We'll get back to you soon.");
-  e.target.reset();
-});
-
-/* ===== Checkout Modal ===== */
-const checkoutModal = document.getElementById("checkoutModal");
-const checkoutOverlay = document.getElementById("checkoutOverlay");
-const checkoutClose = document.getElementById("checkoutClose");
-const checkoutForm = document.getElementById("checkoutForm");
-const checkoutSummary = document.getElementById("checkoutSummary");
-const successModal = document.getElementById("successModal");
-const successOverlay = document.getElementById("successOverlay");
-const successClose = document.getElementById("successClose");
-const successTitle = document.getElementById("successTitle");
-const successMessage = document.getElementById("successMessage");
-
-function openCheckoutModal() {
-  if (cart.length === 0) {
-    showToast("Your cart is empty");
-    return;
-  }
-  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const count = cart.reduce((sum, i) => sum + i.qty, 0);
-  checkoutSummary.innerHTML = `<strong>${count} item${count === 1 ? "" : "s"}</strong> · Total <strong>$${total.toFixed(2)}</strong>`;
-  checkoutForm.reset();
-  checkoutModal.classList.add("open");
-  checkoutOverlay.classList.add("open");
-  document.body.style.overflow = "hidden";
+document.getElementById("checkoutBtn")?.addEventListener("click", () => {
+  if (!cart.length) { showToast("Cart is empty"); return; }
   closeCartDrawer();
-}
+  const sum = document.getElementById("checkoutSummary");
+  if (sum) {
+    const lines = cart.map(i => {
+      const colors = i.secondaryName ? i.colorName + " + " + i.secondaryName : i.colorName;
+      return `• ${i.title} (${colors}) × ${i.qty} = $${(i.price * i.qty).toFixed(2)}`;
+    });
+    const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+    sum.innerHTML = lines.join("<br>") + `<br><br><strong>Total: $${total.toFixed(2)}</strong>`;
+  }
+  document.getElementById("checkoutModal")?.classList.add("open");
+  document.getElementById("checkoutOverlay")?.classList.add("open");
+});
+document.getElementById("checkoutClose")?.addEventListener("click", () => {
+  document.getElementById("checkoutModal")?.classList.remove("open");
+  document.getElementById("checkoutOverlay")?.classList.remove("open");
+});
+document.getElementById("checkoutOverlay")?.addEventListener("click", () => {
+  document.getElementById("checkoutModal")?.classList.remove("open");
+  document.getElementById("checkoutOverlay")?.classList.remove("open");
+});
 
-function closeCheckoutModal() {
-  checkoutModal.classList.remove("open");
-  checkoutOverlay.classList.remove("open");
-  document.body.style.overflow = "";
-}
-
-function openSuccessModal(title, message) {
-  successTitle.textContent = title;
-  successMessage.textContent = message;
-  successModal.classList.add("open");
-  successOverlay.classList.add("open");
-  document.body.style.overflow = "hidden";
-}
-
-function closeSuccessModal() {
-  successModal.classList.remove("open");
-  successOverlay.classList.remove("open");
-  document.body.style.overflow = "";
-}
-
-checkoutBtn.addEventListener("click", openCheckoutModal);
-checkoutClose.addEventListener("click", closeCheckoutModal);
-checkoutOverlay.addEventListener("click", closeCheckoutModal);
-successClose.addEventListener("click", closeSuccessModal);
-successOverlay.addEventListener("click", closeSuccessModal);
-
-checkoutForm.addEventListener("submit", async (e) => {
+document.getElementById("checkoutForm")?.addEventListener("submit", async e => {
   e.preventDefault();
-
-  const firstName = document.getElementById("checkoutFirst").value.trim();
-  const lastName = document.getElementById("checkoutLast").value.trim();
-  const note = document.getElementById("checkoutNote").value.trim();
-  if (!firstName || !lastName) return;
-
-  const name = `${firstName} ${lastName}`;
-  const lines = cart.map(item => {
-    const colors = item.secondaryName ? `${item.colorName} + ${item.secondaryName}` : item.colorName;
-    return `• ${item.title} (${colors}) × ${item.qty} = $${(item.price * item.qty).toFixed(2)}`;
-  });
-  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const first = document.getElementById("checkoutFirst")?.value?.trim() || "";
+  const last = document.getElementById("checkoutLast")?.value?.trim() || "";
+  const note = document.getElementById("checkoutNote")?.value?.trim() || "";
+  if (!first || !last) { showToast("Enter first and last name"); return; }
+  const fullName = first + " " + last;
   const session = (typeof npCurrentUser === "function" && npCurrentUser()) || null;
   const username = session ? session.username : "guest";
-
-  const summary =
-    `SHOP ORDER\n\n` +
-    `Username: ${username}\n` +
-    `Customer: ${name}\n\n` +
-    `Items:\n${lines.join("\n")}\n\n` +
-    `TOTAL: $${total.toFixed(2)}\n` +
-    (note ? `\nNotes: ${note}\n` : "") +
-    `\nPlease contact the customer to arrange payment and shipping.`;
-
-  const submitBtn = document.getElementById("checkoutSubmit");
-  submitBtn.disabled = true;
-  submitBtn.textContent = "Sending...";
-
+  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const lines = cart.map(i => {
+    const colors = i.secondaryName ? i.colorName + " + " + i.secondaryName : i.colorName;
+    return `• ${i.title} (${colors}) × ${i.qty} = $${(i.price * i.qty).toFixed(2)}`;
+  }).join("\n");
+  const message = `Shop order\n\nUsername: ${username}\nCustomer: ${fullName}\n\nItems:\n${lines}\n\nTotal: $${total.toFixed(2)}\n\nNotes: ${note || "none"}`;
+  const btn = document.getElementById("checkoutSubmit");
+  if (btn) { btn.disabled = true; btn.textContent = "Sending..."; }
   try {
-    // Save order locally for account tracking
     let savedOrder = null;
     if (typeof npCreateOrder === "function") {
       savedOrder = await npCreateOrder({
-        username,
-        customerName: name,
-        email: session?.email || "",
-        type: "shop",
-        items: cart.map(i => ({
-          title: i.title,
-          qty: i.qty,
-          price: i.price,
-          colorName: i.colorName,
-          secondaryName: i.secondaryName || null
-        })),
-        total,
-        notes: note
+        username, customerName: fullName, email: session?.email || "",
+        type: "shop", items: cart.map(i => ({ title: i.title, qty: i.qty, price: i.price, colorName: i.colorName, secondaryName: i.secondaryName })),
+        total, notes: note, message: lines
       });
     }
-
     const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
         access_key: "cdf3cecf-fa99-4d0a-b716-c5fac7258b18",
-        subject: `NexaPrint Shop Order - $${total.toFixed(2)} - ${username} - ${name}`,
-        from_name: "NexaPrint Shop",
-        name: name,
-        email: session?.email || "order@nexaprint.local",
-        username: username,
-        order_id: savedOrder ? savedOrder.id : "",
-        message: summary,
-        total: `$${total.toFixed(2)}`
+        subject: `NexaPrint Order - ${username} - ${fullName}`,
+        from_name: "NexaPrint Shop", name: fullName, username,
+        order_id: savedOrder ? savedOrder.id : "", message, total: total.toFixed(2)
       })
     });
-
     const data = await res.json();
     if (data.success) {
-      cart = [];
-      saveCart();
-      closeCheckoutModal();
-      const trackNote = session
-        ? " Track it anytime on your Account page."
-        : " Create an account next time to track order progress.";
-      openSuccessModal(
-        "Order received!",
-        "Thanks " + firstName + "! Order " + (savedOrder ? savedOrder.id + " " : "") + "is in. We'll contact you soon." + trackNote
-      );
-    } else {
-      showToast("Something went wrong. Please try again.");
-      console.error("Web3Forms error:", data);
-    }
+      cart = []; localStorage.setItem("nexaprint-cart", JSON.stringify(cart)); updateCartUI();
+      document.getElementById("checkoutModal")?.classList.remove("open");
+      document.getElementById("checkoutOverlay")?.classList.remove("open");
+      document.getElementById("checkoutForm")?.reset();
+      openSuccessModal("Order received!", "Thanks! We've got your order and will contact you soon to confirm payment and shipping.");
+    } else showToast("Could not send order. Try again.");
   } catch (err) {
-    console.error(err);
-    showToast("Could not send order. Please try again.");
+    console.error(err); showToast("Could not send order. Try again.");
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Place Order";
+    if (btn) { btn.disabled = false; btn.textContent = "Place Order"; }
   }
 });
 
-/* ===== Filters ===== */
-filterBtns.forEach(btn => {
-  btn.addEventListener("click", () => {
-    filterBtns.forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    currentFilter = btn.dataset.filter;
-    renderProducts();
-  });
+document.getElementById("contactForm")?.addEventListener("submit", e => {
+  e.preventDefault(); showToast("Message sent (demo)"); e.target.reset();
 });
 
-/* ===== Mobile Menu ===== */
-menuBtn.addEventListener("click", () => {
-  nav.classList.toggle("open");
-});
-
-nav.querySelectorAll("a").forEach(link => {
-  link.addEventListener("click", () => nav.classList.remove("open"));
-});
-
-/* ===== Event Listeners ===== */
-cartBtn.addEventListener("click", openCart);
-closeCart.addEventListener("click", closeCartDrawer);
-cartOverlay.addEventListener("click", closeCartDrawer);
-
-modalClose.addEventListener("click", closeProductModal);
-modalOverlay.addEventListener("click", closeProductModal);
-modalAddBtn.addEventListener("click", addToCartWithColor);
-
-/* ===== Init ===== */
 loadProducts();
