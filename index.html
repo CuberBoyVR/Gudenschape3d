@@ -62,13 +62,25 @@
       <div class="hero-visual">
         <div class="hero-card">
           <div class="hero-card-glow"></div>
-          <div class="print-preview">
-            <div class="layer layer-1"></div>
-            <div class="layer layer-2"></div>
-            <div class="layer layer-3"></div>
-            <div class="layer layer-4"></div>
+          <div class="printer-illustration" aria-hidden="true">
+            <svg viewBox="0 0 160 160" width="160" height="160" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="28" y="18" width="12" height="110" rx="3" fill="#2a3544"/>
+              <rect x="120" y="18" width="12" height="110" rx="3" fill="#2a3544"/>
+              <rect x="28" y="18" width="104" height="10" rx="3" fill="#3a4a5c"/>
+              <rect class="printer-gantry" x="40" y="42" width="80" height="8" rx="2" fill="#00d4aa"/>
+              <path class="printer-nozzle" d="M76 50h8l4 14h-16l4-14z" fill="#00e8b8"/>
+              <rect x="44" y="118" width="72" height="8" rx="2" fill="#3a4a5c"/>
+              <rect x="36" y="126" width="88" height="10" rx="3" fill="#2a3544"/>
+              <rect class="printer-object" x="62" y="88" width="36" height="30" rx="2" fill="url(#printGrad)"/>
+              <defs>
+                <linearGradient id="printGrad" x1="62" y1="88" x2="62" y2="118" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#00d4aa" stop-opacity="0.35"/>
+                  <stop offset="1" stop-color="#00d4aa" stop-opacity="0.85"/>
+                </linearGradient>
+              </defs>
+            </svg>
           </div>
-          <p class="preview-label">Live Print Preview</p>
+          <p class="preview-label">Precision FDM printing</p>
         </div>
       </div>
     </div>
