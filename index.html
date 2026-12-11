@@ -124,6 +124,23 @@
             <textarea id="fileLinks" name="fileLinks" rows="3" placeholder="Paste Google Drive, Dropbox, or any share links here (one per line)"></textarea>
             <p class="form-hint">Upload your .stl / .3mf / .zip to Drive or Dropbox, then paste the share link(s) here.</p>
           </div>
+          <div class="form-group quote-colors">
+            <div class="color-section">
+              <div class="color-header">
+                <span>Primary color</span>
+                <strong id="quoteColorLabel">None selected</strong>
+              </div>
+              <div class="color-options" id="quoteColorOptions"></div>
+            </div>
+            <div class="color-section" style="margin-top:0.85rem;">
+              <div class="color-header">
+                <span>Secondary color (optional)</span>
+                <strong id="quoteSecondaryLabel">None</strong>
+              </div>
+              <div class="color-options" id="quoteSecondaryOptions"></div>
+            </div>
+            <p class="form-hint">Out-of-stock colors are marked and can’t be selected.</p>
+          </div>
           <button type="submit" class="btn btn-primary btn-full">Request Quote</button>
         </form>
       </div>
