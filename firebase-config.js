@@ -1,4 +1,4 @@
-/* NexaPrint – Firebase config */
+/* Wesley & Graber 3D – Firebase config */
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAltHg7YswH6YLCPBArmX_WBFqsoyATNg4",
