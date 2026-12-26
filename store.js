@@ -310,7 +310,8 @@ async function npCreateOrder(order) {
     notes: order.notes || "",
     message: order.message || "",
     status: "ordered",
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
   };
 
   const fb = await npInitFirebase();
@@ -321,9 +322,10 @@ async function npCreateOrder(order) {
       }
       if (session?.uid || fb.auth.currentUser) {
         await fb.db.collection("orders").doc(id).set(full);
+        return full;
       }
-    } catch (e) {
-      console.error("Firestore order save failed", e);
+    } catch (err) {
+      console.error("Firestore order save failed, using local", err);
     }
   }
 
@@ -333,53 +335,136 @@ async function npCreateOrder(order) {
   return full;
 }
 
-async function npGetOrdersForUser(username) {
-  const uname = (username || "").toLowerCase();
+async function npGetOrders() {
   const fb = await npInitFirebase();
   if (fb) {
     try {
-      const snap = await fb.db.collection("orders").where("username", "==", uname).get();
-      const list = [];
-      snap.forEach(doc => list.push(doc.data()));
+      let snap;
+      try {
+        snap = await fb.db.collection("orders").orderBy("createdAt", "desc").get();
+      } catch (orderByErr) {
+        console.warn("orderBy failed, loading without sort", orderByErr);
+        snap = await fb.db.collection("orders").get();
+      }
+      const list = snap.docs.map(d => d.data());
       list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      npGetOrders._lastError = null;
+      npGetOrders._source = "firestore";
       return list;
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      console.error("Firestore get orders failed", err);
+      npGetOrders._lastError = err.message || String(err);
+      npGetOrders._source = "error";
+      if (String(err).includes("permission") || String(err.code || "").includes("permission")) {
+        return [];
+      }
     }
   }
-  return npGetOrdersLocal().filter(o => (o.username || "").toLowerCase() === uname);
+  npGetOrders._source = "local";
+  npGetOrders._lastError = null;
+  return npGetOrdersLocal();
 }
 
-async function npUpdateOrderStatus(orderId, status) {
+async function npGetOrdersForUser(username) {
+  username = (username || "").toLowerCase();
   const fb = await npInitFirebase();
   if (fb) {
     try {
-      await fb.db.collection("orders").doc(orderId).update({ status });
-    } catch (e) {
-      console.error(e);
+      const snap = await fb.db.collection("orders")
+        .where("username", "==", username)
+        .get();
+      const list = snap.docs.map(d => d.data());
+      list.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+      return list;
+    } catch (err) {
+      console.error("Firestore user orders failed", err);
+    }
+  }
+  return npGetOrdersLocal().filter(o => o.username === username);
+}
+
+async function npUpdateOrderStatus(id, status) {
+  if (!ORDER_STATUSES.some(s => s.id === status)) return null;
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const ref = fb.db.collection("orders").doc(id);
+      await ref.update({ status, updatedAt: new Date().toISOString() });
+      const doc = await ref.get();
+      return doc.exists ? doc.data() : null;
+    } catch (err) {
+      console.error("Firestore status update failed", err);
     }
   }
   const orders = npGetOrdersLocal();
-  const idx = orders.findIndex(o => o.id === orderId);
-  if (idx >= 0) {
-    orders[idx].status = status;
-    npSaveOrdersLocal(orders);
+  const idx = orders.findIndex(o => o.id === id);
+  if (idx === -1) return null;
+  orders[idx].status = status;
+  orders[idx].updatedAt = new Date().toISOString();
+  npSaveOrdersLocal(orders);
+  return orders[idx];
+}
+
+async function npCancelOrder(id, username) {
+  const fb = await npInitFirebase();
+  if (fb) {
+    try {
+      const ref = fb.db.collection("orders").doc(id);
+      const doc = await ref.get();
+      if (!doc.exists) return { ok: false, error: "Order not found" };
+      const order = doc.data();
+      if (username && order.username !== username.toLowerCase()) {
+        return { ok: false, error: "Not your order" };
+      }
+      if (order.status !== "ordered") {
+        return { ok: false, error: "Only orders still in 'Ordered' status can be cancelled" };
+      }
+      await ref.update({ status: "cancelled", updatedAt: new Date().toISOString() });
+      return { ok: true, order: { ...order, status: "cancelled" } };
+    } catch (err) {
+      console.error(err);
+      return { ok: false, error: "Could not cancel order" };
+    }
   }
+
+  const orders = npGetOrdersLocal();
+  const idx = orders.findIndex(o => o.id === id);
+  if (idx === -1) return { ok: false, error: "Order not found" };
+  const order = orders[idx];
+  if (username && order.username !== username.toLowerCase()) {
+    return { ok: false, error: "Not your order" };
+  }
+  if (order.status !== "ordered") {
+    return { ok: false, error: "Only orders still in 'Ordered' status can be cancelled" };
+  }
+  order.status = "cancelled";
+  order.updatedAt = new Date().toISOString();
+  npSaveOrdersLocal(orders);
+  return { ok: true, order };
 }
 
 async function npResetPassword(email) {
   email = (email || "").trim();
-  if (!email || !email.includes("@")) return { ok: false, error: "Enter a valid email" };
+  if (!email || !email.includes("@")) {
+    return { ok: false, error: "Enter the email on your account" };
+  }
   const fb = await npInitFirebase();
-  if (!fb) return { ok: false, error: "Password reset needs Firebase configured" };
+  if (!fb) {
+    return { ok: false, error: "Password reset needs cloud accounts (Firebase). Contact the shop owner." };
+  }
   try {
     await fb.auth.sendPasswordResetEmail(email);
     return { ok: true };
   } catch (err) {
     console.error(err);
-    let msg = err.message || "Could not send reset email";
-    if (err.code === "auth/user-not-found") msg = "No account with that email";
+    let msg = "Could not send reset email";
+    if (err.code === "auth/user-not-found") msg = "No account found with that email";
     if (err.code === "auth/invalid-email") msg = "That email looks invalid";
+    if (err.code === "auth/too-many-requests") msg = "Too many attempts. Wait a bit and try again.";
     return { ok: false, error: msg };
   }
+}
+
+function npStorageMode() {
+  return npFirebaseConfigured() ? "cloud" : "local";
 }
